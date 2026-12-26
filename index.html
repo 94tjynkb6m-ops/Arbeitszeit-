@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Arbeitszeit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arbeitszeit">
+<meta name="theme-color" content="#eceff0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1518" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#eceff0;--card:#fff;--ink:#132027;--mute:#5b6b73;--line:#d5dde0;--go:#0b6e5f;--on-go:#fff;--pause:#e39b17;--bad:#b3362c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1518;--card:#172126;--ink:#e8eef0;--mute:#93a4ac;--line:#2b393f;--go:#35c2a6;--on-go:#062019;--pause:#f0b443;--bad:#ff8a7d;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+h1,h2{margin:0;font-size:15px;font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.mute{color:var(--mute);font-size:14px}
+.big{font-size:56px;font-weight:700;line-height:1;margin:10px 0 4px}
+.big small{font-size:22px;color:var(--mute);margin:0 8px 0 3px}
+.strip{position:relative;height:34px;border-radius:8px;background:var(--line);overflow:hidden;margin-top:14px}
+.strip i{position:absolute;top:0;bottom:0}
+.strip .w{background:var(--go);left:0}
+.strip .p{background:repeating-linear-gradient(45deg,var(--pause) 0 3px,var(--card) 3px 6px)}
+.ticks{position:relative;height:20px;font-size:12px;color:var(--mute)}
+.ticks span{position:absolute;top:3px;transform:translateX(-50%)}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:8px 14px;font-weight:600;touch-action:manipulation}
+button:disabled{opacity:.45}
+#stamp{background:var(--go);color:var(--on-go);border:0;border-radius:18px;min-height:92px;font-size:26px;font-weight:700}
+#stamp span{display:block;font-size:14px;font-weight:500;margin-top:4px}
+.sums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sums div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.sums b{display:block;font-size:22px}
+.week{margin:10px 2px 6px}
+.day{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;margin-bottom:6px;font-weight:500}
+.day strong{font-size:20px;grid-row:span 2;grid-column:2;align-self:center}
+.day em{font-style:normal;color:var(--mute);font-size:14px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts button{flex:1}
+.danger{color:var(--bad)}
+dialog{width:min(92vw,380px);border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:18px}
+dialog::backdrop{background:#0008}
+dialog label{display:block;margin:12px 0 4px;font-size:14px;color:var(--mute)}
+dialog input{display:block;width:100%;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;-webkit-appearance:none;appearance:none}
+dialog .acts{margin-top:14px}
+#go{background:var(--go);color:var(--on-go);border:0}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:448px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+[hidden]{display:none!important}
+#toast button{background:none;color:inherit;border-color:currentColor;min-height:40px}
+</style>
+</head>
+<body>
+<main>
+  <header class="row"><h1>Arbeitszeit</h1><span class="mute" id="clock"></span></header>
+  <section class="card">
+    <div class="row"><h2 id="heroTitle">Heute</h2><span class="mute" id="heroRange"></span></div>
+    <div class="big" id="heroNet">–</div>
+    <div class="mute" id="heroInfo"></div>
+    <div class="strip" id="strip" aria-hidden="true"></div>
+    <div class="ticks" id="ticks" aria-hidden="true"></div>
+  </section>
+  <button id="stamp">Feierabend stempeln<span id="stampSub"></span></button>
+  <button id="manual">Anderen Tag oder Uhrzeit nachtragen</button>
+  <section class="sums">
+    <div><span class="mute">Woche</span><b id="sWeek">0:00</b></div>
+    <div><span class="mute">Monat</span><b id="sMonth">0:00</b></div>
+    <div><span class="mute">Gesamt</span><b id="sAll">0:00</b></div>
+  </section>
+  <section><div class="row"><h2>Verlauf</h2><span class="mute">Tag antippen zum Ändern</span></div><div id="list"></div></section>
+  <div class="acts">
+    <button id="csv">CSV sichern</button>
+    <button id="import">CSV importieren</button>
+    <button id="clear" class="danger">Alle löschen</button>
+  </div>
+  <input type="file" id="file" accept=".csv,text/csv" hidden>
+  <p class="mute">Start ist immer 06:00 Uhr. Pausen 09:30–09:45 und 12:30–13:00 werden abgezogen, auch anteilig. Die Zeiten liegen nur auf diesem Gerät. Sichere sie ab und zu als CSV.</p>
+</main>
+<dialog id="dlg">
+  <form id="form">
+    <h2 id="dlgTitle">Nachtragen</h2>
+    <label for="date">Datum</label><input type="date" id="date" required>
+    <label for="end">Feierabend (Start 06:00)</label><input type="time" id="end" required>
+    <p class="mute" id="preview" role="status"></p>
+    <div class="acts"><button type="button" id="del" class="danger">Löschen</button><button type="button" id="cancel">Abbrechen</button><button id="go">Speichern</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden><span id="msg"></span><button id="undo">Rückgängig</button></div>
+<script>
+const START=360, BREAKS=[[570,585],[750,780]], KEY='arbeitszeit_app_v1';
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hhmm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const mins=s=>{const m=/^(\d\d):(\d\d)$/.exec(s||'');return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:null};
+const calc=end=>{const gross=Math.max(0,end-START);const brk=BREAKS.reduce((s,[a,b])=>s+Math.max(0,Math.min(end,b)-a),0);return{brk,net:gross-brk}};
+const dur=m=>`${Math.floor(m/60)}:${pad(m%60)}`;
+const dayDate=k=>new Date(k+'T12:00');
+const nice=k=>dayDate(k).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+
+let data={};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object')for(const k in s)if(/^\d{4}-\d\d-\d\d$/.test(k)&&mins(s[k])!==null)data[k]=s[k]}catch{}
+function change(changes){
+  for(const k in changes){if(changes[k]===null)delete data[k];else data[k]=changes[k]}
+  let ok=true;try{localStorage.setItem(KEY,JSON.stringify(data))}catch{ok=false}
+  render();
+  return ok;
+}
+let toastTimer, undoData=null;
+function toast(text,undo){
+  $('msg').textContent=text;undoData=undo||null;$('undo').hidden=!undo;$('toast').hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,6000);
+}
+$('undo').onclick=()=>{if(undoData)change(undoData);$('toast').hidden=true};
+function save(k,end,text){
+  const before=data[k]??null;
+  const ok=change({[k]:end});
+  toast(ok?text:'Speichern auf diesem Gerät nicht möglich.',{[k]:before});
+}
+function hero(){
+  const now=new Date(), today=iso(now), saved=data[today], nowMin=now.getHours()*60+now.getMinutes();
+  const end=saved?mins(saved):Math.max(START,nowMin), c=calc(end), early=nowMin<=START;
+  $('clock').textContent=`${nice(today)}, ${hhmm(now)}`;
+  $('heroTitle').textContent=saved?'Heute gespeichert':'Heute, noch nicht gestempelt';
+  $('heroRange').textContent=saved?`06:00 – ${saved}`:early?'Start um 06:00':`06:00 – ${hhmm(now)}`;
+  $('heroNet').innerHTML=`${Math.floor(c.net/60)}<small>Std</small>${pad(c.net%60)}<small>Min</small>`;
+  $('heroInfo').textContent=`Netto, ${c.brk} Min. Pause abgezogen`;
+  const max=Math.max(1080,Math.ceil(end/60)*60), x=m=>(m-START)/(max-START)*100;
+  $('strip').innerHTML=`<i class="w" style="width:${x(end)}%"></i>`+BREAKS.map(([a,b])=>`<i class="p" style="left:${x(a)}%;width:${x(b)-x(a)}%"></i>`).join('');
+  $('ticks').innerHTML=[START,570,750,max].map(m=>`<span style="left:${x(m)}%">${pad(Math.floor(m/60))}:${pad(m%60)}</span>`).join('');
+  $('stamp').disabled=early;
+  $('stampSub').textContent=early?'Erst nach 06:00 Uhr möglich':saved?`Ersetzt ${saved} durch ${hhmm(now)} Uhr`:`06:00 bis ${hhmm(now)} Uhr speichern`;
+}
+const monday=k=>{const d=dayDate(k);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
+function week(d){const t=new Date(d);t.setDate(t.getDate()+3);const f=new Date(t.getFullYear(),0,4,12);return 1+Math.round(((t-f)/864e5-3+(f.getDay()+6)%7)/7)}
+function render(){
+  hero();
+  const keys=Object.keys(data).sort().reverse(), net=k=>calc(mins(data[k])).net;
+  const sum=f=>dur(keys.filter(f).reduce((s,k)=>s+net(k),0));
+  const today=iso(new Date()), thisWeek=iso(monday(today));
+  $('sWeek').textContent=sum(k=>iso(monday(k))===thisWeek);
+  $('sMonth').textContent=sum(k=>k.slice(0,7)===today.slice(0,7));
+  $('sAll').textContent=sum(()=>true);
+  let html='', last='';
+  for(const k of keys){
+    const w=iso(monday(k));
+    if(w!==last){last=w;html+=`<div class="row week mute"><span>KW ${week(monday(k))}</span><span>${sum(x=>iso(monday(x))===w)} Std.</span></div>`}
+    html+=`<button class="day" data-k="${k}"><span>${nice(k)}</span><strong>${dur(net(k))}</strong><em>06:00 – ${data[k]} · ${calc(mins(data[k])).brk} Min. Pause</em></button>`;
+  }
+  $('list').innerHTML=html||'<p class="mute">Noch keine Einträge.</p>';
+  $('csv').disabled=$('clear').disabled=!keys.length;
+}
+$('stamp').onclick=()=>{const n=new Date();if(n.getHours()*60+n.getMinutes()<=START)return;save(iso(n),hhmm(n),`Gespeichert: 06:00 – ${hhmm(n)}`)};
+let editing=null;
+function preview(){
+  const end=mins($('end').value), k=$('date').value;
+  if(end===null){$('preview').textContent='';return}
+  if(end<=START){$('preview').textContent='Der Feierabend muss nach 06:00 liegen.';return}
+  const c=calc(end), old=data[k];
+  $('preview').textContent=`Netto ${dur(c.net)} Std. (${c.brk} Min. Pause)`+(old&&k!==editing?`. Ersetzt den Eintrag bis ${old}.`:'');
+}
+function openDialog(k){
+  editing=k;const n=new Date();
+  $('dlgTitle').textContent=k?'Eintrag ändern':'Nachtragen';
+  $('date').value=k||iso(n);$('date').max=iso(n);$('date').disabled=!!k;
+  $('end').value=k?data[k]:hhmm(n);
+  $('del').hidden=!k;preview();$('dlg').showModal();
+}
+$('manual').onclick=()=>openDialog(null);
+$('list').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openDialog(b.dataset.k)};
+$('date').oninput=$('end').oninput=preview;
+$('cancel').onclick=()=>$('dlg').close();
+$('del').onclick=()=>{$('dlg').close();save(editing,null,`${nice(editing)} gelöscht`)};
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const k=$('date').value, v=$('end').value;
+  if(!k||k>iso(new Date())||!(mins(v)>START)){preview();return}
+  $('dlg').close();save(k,v,`Gespeichert: ${nice(k)}`);
+};
+let armed;
+$('clear').onclick=()=>{
+  const b=$('clear');
+  if(!armed){b.textContent='Wirklich alle löschen?';armed=setTimeout(()=>{armed=0;b.textContent='Alle löschen'},4000);return}
+  clearTimeout(armed);armed=0;b.textContent='Alle löschen';
+  const before={...data};
+  change(Object.fromEntries(Object.keys(before).map(k=>[k,null])));
+  toast('Alle Einträge gelöscht',before);
+};
+$('csv').onclick=async()=>{
+  const rows=[['Datum','Start','Ende','Pause (Min.)','Netto (Std:Min)','Netto (Dezimal)']];
+  for(const k of Object.keys(data).sort()){const c=calc(mins(data[k]));rows.push([nice(k),'06:00',data[k],c.brk,dur(c.net),(c.net/60).toFixed(2).replace('.',',')])}
+  const file=new File(['\uFEFF'+rows.map(r=>r.map(v=>`"${v}"`).join(';')).join('\r\n')],`arbeitszeiten_${iso(new Date())}.csv`,{type:'text/csv'});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch{}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+function parseCsv(text){
+  const out={};
+  for(const line of text.split(/\r?\n/)){
+    const c=line.split(';').map(v=>v.replace(/^"|"$/g,''));
+    const d=/(\d\d)\.(\d\d)\.(\d{4})/.exec(c[0]||'');
+    if(d&&mins(c[2])>START)out[`${d[3]}-${d[2]}-${d[1]}`]=c[2];
+  }
+  return out;
+}
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];if(!f)return;
+  const add=parseCsv(await f.text()), n=Object.keys(add).length;
+  $('file').value='';
+  if(!n)return toast('Keine Zeiten in der Datei gefunden.');
+  const before=Object.fromEntries(Object.keys(add).map(k=>[k,data[k]??null]));
+  change(add);toast(`${n} Einträge importiert`,before);
+};
+render();
+setInterval(hero,10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+navigator.storage?.persist?.();
+</script>
+</body>
+</html>
