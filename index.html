@@ -86,11 +86,12 @@ dialog .acts{margin-top:14px}
   </section>
   <section class="card">
     <h2>Stunden</h2>
-    <div class="mrow cg"><span>Arbeitsstunden (Soll)</span><b id="mSoll"></b></div>
+    <div class="mrow cg"><span>Arbeitsstunden<small>Fr 6 Std., davon 2 Überstunden</small></span><b id="mSoll"></b></div>
+    <div class="mrow cy"><span>Urlaubsstunden</span><b id="mVacH"></b></div>
     <div class="mrow cd"><span>Feiertagsstunden</span><b id="mHol"></b></div>
     <div class="mrow co"><span>Überstunden</span><b id="mOt"></b></div>
     <div class="mrow cr"><span>Minusstunden</span><b id="mMin"></b></div>
-    <div class="mrow total cg"><span>Insgesamt<small>inkl. Urlaub</small></span><b id="mAll"></b></div>
+    <div class="mrow total cg"><span>Insgesamt<small>nichts doppelt gezählt</small></span><b id="mAll"></b></div>
   </section>
   <section class="card">
     <h2>Überstundenkonto</h2>
@@ -196,11 +197,12 @@ const euro=c=>(c/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 let shown=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
 function month(){
   const y=shown.getFullYear(), m=shown.getMonth();
-  let target=0, holMin=0, vac=0, vacMin=0, otMin=0, negMin=0;
+  let target=0, holMin=0, vac=0, vacMin=0, otMin=0, negMin=0, fri=0;
   const hol=holidays(y), today=iso(new Date());
   let cells='<span></span>'.repeat((shown.getDay()+6)%7);
   for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1)){
     const k=iso(d), t=soll(k), o=overtime(k), n=minus(k);target+=t;otMin+=o;negMin+=n;
+    if(t&&d.getDay()===5)fri+=360-OT_FRIDAY;
     // Freitag ohne Eintrag: geplant sind 6 Std., davon 2 Überstunden
     if(!data[k]&&d.getDay()===5&&!hol.has(k))otMin+=360-OT_FRIDAY;
     const w=d.getDay(), cls=w===0||w===6?'':data[k]==='frei'?'url':hol.has(k)?'hol':w===5?'g6':'g8';
@@ -213,7 +215,8 @@ function month(){
   }
   $('cal').innerHTML=cells;
   $('mName').textContent=shown.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
-  $('mSoll').textContent=dur(target)+' Std.';
+  $('mSoll').textContent=dur(target+fri)+' Std.';
+  $('mVacH').textContent=dur(vacMin)+' Std.';
   $('mHol').textContent=dur(holMin)+' Std.';
   $('mAll').textContent=dur(target+holMin+vacMin+otMin-negMin)+' Std.';
   const days=n=>n+(n===1?' Tag':' Tage');
