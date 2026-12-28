@@ -37,6 +37,8 @@ button:disabled{opacity:.45}
 .sums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .sums div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
 .sums b{display:block;font-size:22px}
+.mrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.mrow:last-of-type{margin-bottom:8px}
 .week{margin:10px 2px 6px}
 .day{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;margin-bottom:6px;font-weight:500}
 .day strong{font-size:20px;grid-row:span 2;grid-column:2;align-self:center}
@@ -64,6 +66,14 @@ dialog .acts{margin-top:14px}
     <div class="strip" id="strip" aria-hidden="true"></div>
     <div class="ticks" id="ticks" aria-hidden="true"></div>
   </section>
+  <section class="card">
+    <div class="row"><button id="prev" aria-label="Voriger Monat">‹</button><h2 id="mName"></h2><button id="next" aria-label="Nächster Monat">›</button></div>
+    <div class="mrow"><span>Soll im ganzen Monat</span><b id="mSoll"></b></div>
+    <div class="mrow"><span>Gearbeitet</span><b id="mIst"></b></div>
+    <div class="mrow"><span>Noch offen</span><b id="mRest"></b></div>
+    <div class="mrow"><span>Plus / Minus (erfasste Tage)</span><b id="mSaldo"></b></div>
+    <div class="mute">Mo–Do 8 Std., Fr 6 Std. Bundesweite Feiertage sind abgezogen.</div>
+  </section>
   <button id="stamp">Feierabend stempeln<span id="stampSub"></span></button>
   <button id="manual">Anderen Tag oder Uhrzeit nachtragen</button>
   <section class="sums">
@@ -86,6 +96,7 @@ dialog .acts{margin-top:14px}
     <label for="date">Datum</label><input type="date" id="date" required>
     <label for="end">Feierabend (Start 06:00)</label><input type="time" id="end" required>
     <p class="mute" id="preview" role="status"></p>
+    <button type="button" id="free" style="width:100%">Frei (Urlaub, Krank, Feiertag)</button>
     <div class="acts"><button type="button" id="del" class="danger">Löschen</button><button type="button" id="cancel">Abbrechen</button><button id="go">Speichern</button></div>
   </form>
 </dialog>
@@ -100,10 +111,37 @@ const mins=s=>{const m=/^(\d\d):(\d\d)$/.exec(s||'');return m&&+m[1]<24&&+m[2]<6
 const calc=end=>{const gross=Math.max(0,end-START);const brk=BREAKS.reduce((s,[a,b])=>s+Math.max(0,Math.min(end,b)-a),0);return{brk,net:gross-brk}};
 const dur=m=>`${Math.floor(m/60)}:${pad(m%60)}`;
 const dayDate=k=>new Date(k+'T12:00');
+const valid=v=>v==='frei'||mins(v)!==null;
+const net=k=>data[k]==='frei'?0:calc(mins(data[k])).net;
+// Bundesweite Feiertage (Ostern nach Gauß)
+function holidays(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((8*b+13)/25)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
+  const easter=new Date(y,Math.floor(n/31)-1,n%31+1,12), rel=d=>{const x=new Date(easter);x.setDate(x.getDate()+d);return iso(x)};
+  return new Set([`${y}-01-01`,rel(-2),rel(1),`${y}-05-01`,rel(39),rel(50),`${y}-10-03`,`${y}-12-25`,`${y}-12-26`]);
+}
+function soll(k){
+  const d=dayDate(k), w=d.getDay();
+  if(data[k]==='frei'||w===0||w===6||holidays(d.getFullYear()).has(k))return 0;
+  return w===5?360:480;
+}
+let shown=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
+function month(){
+  const y=shown.getFullYear(), m=shown.getMonth();
+  let target=0, done=0, saldo=0;
+  for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1)){
+    const k=iso(d), t=soll(k);target+=t;
+    if(data[k]&&data[k]!=='frei'){done+=net(k);saldo+=net(k)-t}
+  }
+  $('mName').textContent=shown.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  $('mSoll').textContent=dur(target)+' Std.';
+  $('mIst').textContent=dur(done)+' Std.';
+  $('mRest').textContent=dur(Math.max(0,target-done))+' Std.';
+  $('mSaldo').textContent=(saldo<0?'−':'+')+dur(Math.abs(saldo))+' Std.';
+}
 const nice=k=>dayDate(k).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
 
 let data={};
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object')for(const k in s)if(/^\d{4}-\d\d-\d\d$/.test(k)&&mins(s[k])!==null)data[k]=s[k]}catch{}
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object')for(const k in s)if(/^\d{4}-\d\d-\d\d$/.test(k)&&valid(s[k]))data[k]=s[k]}catch{}
 function change(changes){
   for(const k in changes){if(changes[k]===null)delete data[k];else data[k]=changes[k]}
   let ok=true;try{localStorage.setItem(KEY,JSON.stringify(data))}catch{ok=false}
@@ -123,23 +161,24 @@ function save(k,end,text){
 }
 function hero(){
   const now=new Date(), today=iso(now), saved=data[today], nowMin=now.getHours()*60+now.getMinutes();
-  const end=saved?mins(saved):Math.max(START,nowMin), c=calc(end), early=nowMin<=START;
+  const free=saved==='frei', end=free?START:saved?mins(saved):Math.max(START,nowMin), c=calc(end), early=nowMin<=START;
   $('clock').textContent=`${nice(today)}, ${hhmm(now)}`;
   $('heroTitle').textContent=saved?'Heute gespeichert':'Heute, noch nicht gestempelt';
-  $('heroRange').textContent=saved?`06:00 – ${saved}`:early?'Start um 06:00':`06:00 – ${hhmm(now)}`;
+  $('heroRange').textContent=free?'Frei':saved?`06:00 – ${saved}`:early?'Start um 06:00':`06:00 – ${hhmm(now)}`;
   $('heroNet').innerHTML=`${Math.floor(c.net/60)}<small>Std</small>${pad(c.net%60)}<small>Min</small>`;
-  $('heroInfo').textContent=`Netto, ${c.brk} Min. Pause abgezogen`;
+  $('heroInfo').textContent=`Netto, ${c.brk} Min. Pause abgezogen`+(soll(today)?`. 8 Std. erreicht um 14:45`.replace(/8 Std.*/,soll(today)===360?'6 Std. erreicht um 12:15':'8 Std. erreicht um 14:45'):'');
   const max=Math.max(1080,Math.ceil(end/60)*60), x=m=>(m-START)/(max-START)*100;
   $('strip').innerHTML=`<i class="w" style="width:${x(end)}%"></i>`+BREAKS.map(([a,b])=>`<i class="p" style="left:${x(a)}%;width:${x(b)-x(a)}%"></i>`).join('');
   $('ticks').innerHTML=[START,570,750,max].map(m=>`<span style="left:${x(m)}%">${pad(Math.floor(m/60))}:${pad(m%60)}</span>`).join('');
   $('stamp').disabled=early;
-  $('stampSub').textContent=early?'Erst nach 06:00 Uhr möglich':saved?`Ersetzt ${saved} durch ${hhmm(now)} Uhr`:`06:00 bis ${hhmm(now)} Uhr speichern`;
+  $('stampSub').textContent=early?'Erst nach 06:00 Uhr möglich':saved?`Ersetzt ${free?'Frei':saved} durch ${hhmm(now)} Uhr`:`06:00 bis ${hhmm(now)} Uhr speichern`;
 }
 const monday=k=>{const d=dayDate(k);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
 function week(d){const t=new Date(d);t.setDate(t.getDate()+3);const f=new Date(t.getFullYear(),0,4,12);return 1+Math.round(((t-f)/864e5-3+(f.getDay()+6)%7)/7)}
 function render(){
   hero();
-  const keys=Object.keys(data).sort().reverse(), net=k=>calc(mins(data[k])).net;
+  const keys=Object.keys(data).sort().reverse();
+  month();
   const sum=f=>dur(keys.filter(f).reduce((s,k)=>s+net(k),0));
   const today=iso(new Date()), thisWeek=iso(monday(today));
   $('sWeek').textContent=sum(k=>iso(monday(k))===thisWeek);
@@ -149,7 +188,7 @@ function render(){
   for(const k of keys){
     const w=iso(monday(k));
     if(w!==last){last=w;html+=`<div class="row week mute"><span>KW ${week(monday(k))}</span><span>${sum(x=>iso(monday(x))===w)} Std.</span></div>`}
-    html+=`<button class="day" data-k="${k}"><span>${nice(k)}</span><strong>${dur(net(k))}</strong><em>06:00 – ${data[k]} · ${calc(mins(data[k])).brk} Min. Pause</em></button>`;
+    html+=`<button class="day" data-k="${k}"><span>${nice(k)}</span><strong>${dur(net(k))}</strong><em>${data[k]==='frei'?'Frei':`06:00 – ${data[k]} · ${calc(mins(data[k])).brk} Min. Pause`}</em></button>`;
   }
   $('list').innerHTML=html||'<p class="mute">Noch keine Einträge.</p>';
   $('csv').disabled=$('clear').disabled=!keys.length;
@@ -159,20 +198,24 @@ let editing=null;
 function preview(){
   const end=mins($('end').value), k=$('date').value;
   if(end===null){$('preview').textContent='';return}
+  if(k>iso(new Date())){$('preview').textContent='Für kommende Tage ist nur „Frei“ möglich.';return}
   if(end<=START){$('preview').textContent='Der Feierabend muss nach 06:00 liegen.';return}
   const c=calc(end), old=data[k];
-  $('preview').textContent=`Netto ${dur(c.net)} Std. (${c.brk} Min. Pause)`+(old&&k!==editing?`. Ersetzt den Eintrag bis ${old}.`:'');
+  $('preview').textContent=`Netto ${dur(c.net)} Std. (${c.brk} Min. Pause)`+(old&&k!==editing?`. Ersetzt den Eintrag ${old==='frei'?'Frei':'bis '+old}.`:'');
 }
 function openDialog(k){
   editing=k;const n=new Date();
   $('dlgTitle').textContent=k?'Eintrag ändern':'Nachtragen';
-  $('date').value=k||iso(n);$('date').max=iso(n);$('date').disabled=!!k;
-  $('end').value=k?data[k]:hhmm(n);
+  $('date').value=k||iso(n);$('date').disabled=!!k;
+  $('end').value=k?(data[k]==='frei'?'':data[k]):hhmm(n);
   $('del').hidden=!k;preview();$('dlg').showModal();
 }
 $('manual').onclick=()=>openDialog(null);
 $('list').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openDialog(b.dataset.k)};
 $('date').oninput=$('end').oninput=preview;
+$('free').onclick=()=>{const k=$('date').value;if(!k)return;$('dlg').close();save(k,'frei',`Frei: ${nice(k)}`)};
+$('prev').onclick=()=>{shown.setMonth(shown.getMonth()-1);month()};
+$('next').onclick=()=>{shown.setMonth(shown.getMonth()+1);month()};
 $('cancel').onclick=()=>$('dlg').close();
 $('del').onclick=()=>{$('dlg').close();save(editing,null,`${nice(editing)} gelöscht`)};
 $('form').onsubmit=e=>{
@@ -192,7 +235,7 @@ $('clear').onclick=()=>{
 };
 $('csv').onclick=async()=>{
   const rows=[['Datum','Start','Ende','Pause (Min.)','Netto (Std:Min)','Netto (Dezimal)']];
-  for(const k of Object.keys(data).sort()){const c=calc(mins(data[k]));rows.push([nice(k),'06:00',data[k],c.brk,dur(c.net),(c.net/60).toFixed(2).replace('.',',')])}
+  for(const k of Object.keys(data).sort()){if(data[k]==='frei'){rows.push([nice(k),'','frei',0,'0:00','0,00']);continue}const c=calc(mins(data[k]));rows.push([nice(k),'06:00',data[k],c.brk,dur(c.net),(c.net/60).toFixed(2).replace('.',',')])}
   const file=new File(['\uFEFF'+rows.map(r=>r.map(v=>`"${v}"`).join(';')).join('\r\n')],`arbeitszeiten_${iso(new Date())}.csv`,{type:'text/csv'});
   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch{}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
@@ -203,7 +246,7 @@ function parseCsv(text){
   for(const line of text.split(/\r?\n/)){
     const c=line.split(';').map(v=>v.replace(/^"|"$/g,''));
     const d=/(\d\d)\.(\d\d)\.(\d{4})/.exec(c[0]||'');
-    if(d&&mins(c[2])>START)out[`${d[3]}-${d[2]}-${d[1]}`]=c[2];
+    if(d&&(c[2]==='frei'||mins(c[2])>START))out[`${d[3]}-${d[2]}-${d[1]}`]=c[2];
   }
   return out;
 }
