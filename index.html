@@ -93,6 +93,11 @@ dialog .acts{margin-top:14px}
     <div class="mrow total cg"><span>Insgesamt<small>inkl. Urlaub</small></span><b id="mAll"></b></div>
   </section>
   <section class="card">
+    <h2>Urlaub</h2>
+    <div class="mrow cy"><span>Tage im Monat</span><b id="mVac"></b></div>
+    <div class="mrow cy"><span id="yLabel">Tage im Jahr</span><b id="yVac"></b></div>
+  </section>
+  <section class="card">
     <h2 id="payTitle">Gehalt</h2>
     <div class="mrow cg"><span>Soll-Stunden<small id="pSollH"></small></span><b id="pSoll"></b></div>
     <div class="mrow cd"><span>Feiertage<small id="pHolH"></small></span><b id="pHol"></b></div>
@@ -101,12 +106,7 @@ dialog .acts{margin-top:14px}
     <div class="mrow cr"><span>Minusstunden<small id="pMinH"></small></span><b id="pMin"></b></div>
     <div class="mrow total"><span>Gesamt brutto</span><b id="pAll"></b></div>
     <div class="mrow total cg"><span>Netto<small>ca. 67 % vom Brutto</small></span><b id="pNet"></b></div>
-    <div class="mute">21,18 € pro Stunde. Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz.</div>
-  </section>
-  <section class="card">
-    <h2>Urlaub</h2>
-    <div class="mrow cy"><span>Tage im Monat</span><b id="mVac"></b></div>
-    <div class="mrow cy"><span id="yLabel">Tage im Jahr</span><b id="yVac"></b></div>
+    <div class="mute">21,18 € pro Stunde. Überstunden: Mo–Do ab 8 Std., Fr ab 6 Std., Wochenende und Feiertag ganz.</div>
   </section>
   <div class="acts">
     <button id="csv">CSV sichern</button>
@@ -151,7 +151,7 @@ function soll(k){
   if(data[k]==='frei'||w===0||w===6||holidays(d.getFullYear()).has(k))return 0;
   return w===5?360:480;
 }
-const RATE=2118, OT_FACTOR=1.25, OT_WEEK=480, OT_FRIDAY=240; // Cent, Minuten
+const RATE=2118, OT_FACTOR=1.25, OT_WEEK=480, OT_FRIDAY=360; // Cent, Minuten
 function overtime(k){
   if(!data[k]||data[k]==='frei')return 0;
   const d=dayDate(k), w=d.getDay();
@@ -198,7 +198,7 @@ function month(){
   const gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pOt',otMin,OT_FACTOR)-line('pMin',negMin,1);
   if(negMin){$('pMin').textContent='−'+$('pMin').textContent;$('pMinH').textContent='−'+$('pMinH').textContent}
   $('pAll').textContent=euro(gross);
-  $('pNet').textContent=euro(Math.round(gross*0.67));
+  $('pNet').textContent='≈ '+euro(Math.round(gross*0.67));
 }
 const nice=k=>dayDate(k).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
 
