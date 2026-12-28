@@ -89,7 +89,6 @@ dialog .acts{margin-top:14px}
     <div class="mrow cg"><span>Arbeitsstunden (Soll)</span><b id="mSoll"></b></div>
     <div class="mrow cd"><span>Feiertagsstunden</span><b id="mHol"></b></div>
     <div class="mrow co"><span>Überstunden</span><b id="mOt"></b></div>
-    <div class="mrow cr"><span>Minusstunden</span><b id="mMin"></b></div>
     <div class="mrow total cg"><span>Insgesamt<small>inkl. Urlaub</small></span><b id="mAll"></b></div>
   </section>
   <section class="card">
@@ -217,7 +216,6 @@ function month(){
   $('mSoll').textContent=dur(target)+' Std.';
   $('mHol').textContent=dur(holMin)+' Std.';
   $('mAll').textContent=dur(target+holMin+vacMin+otMin-cutMin)+' Std.';
-  $('mMin').textContent=(negMin?'−':'')+dur(negMin)+' Std.';
   const days=n=>n+(n===1?' Tag':' Tage');
   $('mVac').textContent=days(vac);
   $('yLabel').textContent=`Tage im Jahr ${y}`;
