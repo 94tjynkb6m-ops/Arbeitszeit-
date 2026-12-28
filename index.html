@@ -89,6 +89,7 @@ dialog .acts{margin-top:14px}
     <div class="mrow cg"><span>Arbeitsstunden (Soll)</span><b id="mSoll"></b></div>
     <div class="mrow cd"><span>Feiertagsstunden</span><b id="mHol"></b></div>
     <div class="mrow co"><span>Überstunden</span><b id="mOt"></b></div>
+    <div class="mrow cr"><span>Minusstunden</span><b id="mMin"></b></div>
     <div class="mrow total cg"><span>Insgesamt<small>inkl. Urlaub</small></span><b id="mAll"></b></div>
   </section>
   <section class="card">
@@ -170,10 +171,8 @@ function minus(k){
   if(!data[k]||data[k]==='frei')return 0;
   const d=dayDate(k), w=d.getDay();
   if(w===0||w===6||holidays(d.getFullYear()).has(k))return 0;
-  return Math.max(0,(w===5?360:OT_WEEK)-net(k)); // Freitag rot unter 6 Std.
+  return Math.max(0,(w===5?OT_FRIDAY:OT_WEEK)-net(k));
 }
-// Vom Lohn abziehen: freitags nur unter 4 Std. (4–6 Std. fehlen schon bei den Überstunden)
-const deduct=k=>minus(k)&&dayDate(k).getDay()===5?Math.max(0,OT_FRIDAY-net(k)):minus(k);
 // Überstundenkonto: Start mit 60 Std. ab Dezember 2026, alles darüber wird monatlich ausgezahlt
 const ACC_YEAR=2026, ACC_MONTH=11, ACC_START=3600, ACC_MAX=3600;
 function account(y,m){
@@ -184,7 +183,7 @@ function account(y,m){
     const hol=holidays(f.getFullYear());
     for(let d=new Date(f);d.getMonth()===f.getMonth();d.setDate(d.getDate()+1)){
       const k=iso(d);
-      plus+=overtime(k);cut+=deduct(k);
+      plus+=overtime(k);cut+=minus(k);
       if(!data[k]&&d.getDay()===5&&!hol.has(k))plus+=360-OT_FRIDAY;
     }
     const sum=end+plus-cut, paid=Math.max(0,sum-ACC_MAX);
@@ -197,13 +196,13 @@ const euro=c=>(c/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 let shown=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
 function month(){
   const y=shown.getFullYear(), m=shown.getMonth();
-  let target=0, holMin=0, vac=0, vacMin=0, otMin=0, negMin=0, cutMin=0;
+  let target=0, holMin=0, vac=0, vacMin=0, otMin=0, negMin=0;
   const hol=holidays(y), today=iso(new Date());
   let cells='<span></span>'.repeat((shown.getDay()+6)%7);
   for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1)){
-    const k=iso(d), t=soll(k), o=overtime(k), n=minus(k);target+=t;otMin+=o;
+    const k=iso(d), t=soll(k), o=overtime(k), n=minus(k);target+=t;otMin+=o;negMin+=n;
     // Freitag ohne Eintrag: geplant sind 6 Std., davon 2 Überstunden
-    if(!data[k]&&d.getDay()===5&&!hol.has(k))otMin+=360-OT_FRIDAY;negMin+=n;cutMin+=deduct(k);
+    if(!data[k]&&d.getDay()===5&&!hol.has(k))otMin+=360-OT_FRIDAY;
     const w=d.getDay(), cls=w===0||w===6?'':data[k]==='frei'?'url':hol.has(k)?'hol':w===5?'g6':'g8';
     const hours=w===0||w===6?0:w===5?6:8;
     if(cls==='hol')holMin+=hours*60;
@@ -216,12 +215,13 @@ function month(){
   $('mName').textContent=shown.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
   $('mSoll').textContent=dur(target)+' Std.';
   $('mHol').textContent=dur(holMin)+' Std.';
-  $('mAll').textContent=dur(target+holMin+vacMin+otMin-cutMin)+' Std.';
+  $('mAll').textContent=dur(target+holMin+vacMin+otMin-negMin)+' Std.';
   const days=n=>n+(n===1?' Tag':' Tage');
   $('mVac').textContent=days(vac);
   $('yLabel').textContent=`Tage im Jahr ${y}`;
   $('yVac').textContent=days(Object.keys(data).filter(k=>{const w=dayDate(k).getDay();return data[k]==='frei'&&k.startsWith(y+'-')&&w>0&&w<6&&!hol.has(k)}).length);
   $('mOt').textContent=dur(otMin)+' Std.';
+  $('mMin').textContent=(negMin?'−':'')+dur(negMin)+' Std.';
   $('payTitle').textContent='Gehalt '+$('mName').textContent;
   const line=(id,min,factor)=>{const c=Math.round(min*RATE*factor/60);$(id).textContent=euro(c);$(id+'H').textContent=dur(min)+' Std.';return c};
   const acc=account(y,m);
