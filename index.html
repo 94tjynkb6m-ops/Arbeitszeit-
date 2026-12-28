@@ -109,7 +109,8 @@ dialog .acts{margin-top:14px}
     <div class="mrow cg"><span>Soll-Stunden<small id="pSollH"></small></span><b id="pSoll"></b></div>
     <div class="mrow cd"><span>Feiertage<small id="pHolH"></small></span><b id="pHol"></b></div>
     <div class="mrow cy"><span>Urlaub<small id="pVacH"></small></span><b id="pVac"></b></div>
-    <div class="mrow co"><span>Ausgezahlte Überstunden +25 %<small id="pOtH"></small></span><b id="pOt"></b></div>
+    <div class="mrow co"><span>Überstunden-Zuschlag 25 %<small id="pZuH"></small></span><b id="pZu"></b></div>
+    <div class="mrow co"><span>Ausgezahlte Stunden über 60<small id="pOtH"></small></span><b id="pOt"></b></div>
     <div class="mrow total"><span>Gesamt brutto</span><b id="pAll"></b></div>
     <div class="mrow total cg"><span>Netto<small>ca. 67 % vom Brutto</small></span><b id="pNet"></b></div>
     <div class="mute">21,18 € pro Stunde. Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz.</div>
@@ -229,7 +230,7 @@ function month(){
   $('kMinus').textContent=acc?signed(acc.cut):'–';
   $('kPaid').textContent=acc?signed(acc.paid):'–';
   $('kEnd').textContent=acc?signed(acc.end):'–';
-  const gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pOt',acc?acc.paid:0,OT_FACTOR);
+  const gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin,OT_FACTOR-1)+line('pOt',acc?acc.paid:otMin,1);
   $('pAll').textContent=euro(gross);
   $('pNet').textContent='≈ '+euro(Math.round(gross*0.67));
 }
