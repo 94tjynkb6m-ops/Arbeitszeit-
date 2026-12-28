@@ -93,6 +93,14 @@ dialog .acts{margin-top:14px}
     <div class="mrow total cg"><span>Insgesamt<small>inkl. Urlaub</small></span><b id="mAll"></b></div>
   </section>
   <section class="card">
+    <h2>Überstundenkonto</h2>
+    <div class="mrow co"><span>Stand Monatsanfang</span><b id="kStart"></b></div>
+    <div class="mrow co"><span>+ Überstunden</span><b id="kPlus"></b></div>
+    <div class="mrow cr"><span>− Minusstunden</span><b id="kMinus"></b></div>
+    <div class="mrow co"><span>Ausgezahlt (über 60 Std.)</span><b id="kPaid"></b></div>
+    <div class="mrow total co"><span>Stand Monatsende</span><b id="kEnd"></b></div>
+  </section>
+  <section class="card">
     <h2>Urlaub</h2>
     <div class="mrow cy"><span>Tage im Monat</span><b id="mVac"></b></div>
     <div class="mrow cy"><span id="yLabel">Tage im Jahr</span><b id="yVac"></b></div>
@@ -102,8 +110,7 @@ dialog .acts{margin-top:14px}
     <div class="mrow cg"><span>Soll-Stunden<small id="pSollH"></small></span><b id="pSoll"></b></div>
     <div class="mrow cd"><span>Feiertage<small id="pHolH"></small></span><b id="pHol"></b></div>
     <div class="mrow cy"><span>Urlaub<small id="pVacH"></small></span><b id="pVac"></b></div>
-    <div class="mrow co"><span>Überstunden +25 %<small id="pOtH"></small></span><b id="pOt"></b></div>
-    <div class="mrow cr"><span>Minusstunden<small id="pMinH"></small></span><b id="pMin"></b></div>
+    <div class="mrow co"><span>Ausgezahlte Überstunden +25 %<small id="pOtH"></small></span><b id="pOt"></b></div>
     <div class="mrow total"><span>Gesamt brutto</span><b id="pAll"></b></div>
     <div class="mrow total cg"><span>Netto<small>ca. 67 % vom Brutto</small></span><b id="pNet"></b></div>
     <div class="mute">21,18 € pro Stunde. Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz.</div>
@@ -167,6 +174,25 @@ function minus(k){
 }
 // Vom Lohn abziehen: freitags nur unter 4 Std. (4–6 Std. fehlen schon bei den Überstunden)
 const deduct=k=>minus(k)&&dayDate(k).getDay()===5?Math.max(0,OT_FRIDAY-net(k)):minus(k);
+// Überstundenkonto: Start mit 60 Std. ab Dezember 2026, alles darüber wird monatlich ausgezahlt
+const ACC_YEAR=2026, ACC_MONTH=11, ACC_START=3600, ACC_MAX=3600;
+function account(y,m){
+  if((y-ACC_YEAR)*12+m-ACC_MONTH<0)return null;
+  let end=ACC_START, r;
+  for(let f=new Date(ACC_YEAR,ACC_MONTH,1,12);f<=new Date(y,m,1,12);f.setMonth(f.getMonth()+1)){
+    let plus=0, cut=0;
+    const hol=holidays(f.getFullYear());
+    for(let d=new Date(f);d.getMonth()===f.getMonth();d.setDate(d.getDate()+1)){
+      const k=iso(d);
+      plus+=overtime(k);cut+=deduct(k);
+      if(!data[k]&&d.getDay()===5&&!hol.has(k))plus+=360-OT_FRIDAY;
+    }
+    const sum=end+plus-cut, paid=Math.max(0,sum-ACC_MAX);
+    r={start:end,plus,cut,paid,end:sum-paid};end=r.end;
+  }
+  return r;
+}
+const signed=m=>(m<0?'−':'')+dur(Math.abs(m))+' Std.';
 const euro=c=>(c/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 let shown=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
 function month(){
@@ -199,8 +225,13 @@ function month(){
   $('mOt').textContent=dur(otMin)+' Std.';
   $('payTitle').textContent='Gehalt '+$('mName').textContent;
   const line=(id,min,factor)=>{const c=Math.round(min*RATE*factor/60);$(id).textContent=euro(c);$(id+'H').textContent=dur(min)+' Std.';return c};
-  const gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pOt',otMin,OT_FACTOR)-line('pMin',cutMin,1);
-  if(cutMin){$('pMin').textContent='−'+$('pMin').textContent;$('pMinH').textContent='−'+$('pMinH').textContent}
+  const acc=account(y,m);
+  $('kStart').textContent=acc?signed(acc.start):'–';
+  $('kPlus').textContent=acc?signed(acc.plus):'–';
+  $('kMinus').textContent=acc?signed(acc.cut):'–';
+  $('kPaid').textContent=acc?signed(acc.paid):'–';
+  $('kEnd').textContent=acc?signed(acc.end):'–';
+  const gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pOt',acc?acc.paid:0,OT_FACTOR);
   $('pAll').textContent=euro(gross);
   $('pNet').textContent='≈ '+euro(Math.round(gross*0.67));
 }
