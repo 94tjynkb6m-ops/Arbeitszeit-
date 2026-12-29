@@ -109,7 +109,7 @@ dialog .acts{margin-top:14px}
     <div class="mrow total co"><span>Stand Monatsende</span><b id="kEnd"></b></div>
     <details><summary>Stundenkonto anpassen</summary>
       <div class="set"><input id="kInput" inputmode="decimal" placeholder="Stand in Stunden, z. B. 40" aria-label="Stand am Monatsanfang in Stunden"><button type="button" id="kSave">Speichern</button></div>
-      <p>Gilt als Stand am Anfang des angezeigten Monats. Überstunden und Minus dieses Monats werden dazugerechnet. Leer speichern entfernt die Anpassung.</p>
+      <p>Gilt als Stand am Anfang des angezeigten Monats. Überstunden und Minus werden dazugerechnet und in alle Folgemonate weitergetragen. Spätere Anpassungen werden dabei ersetzt. Leer speichern entfernt die Anpassung.</p>
     </details>
   </section>
   <section class="card">
@@ -418,6 +418,8 @@ $('kSave').onclick=()=>{
   const t=$('kInput').value.trim(), v=number(t), key=ym(shown.getFullYear(),shown.getMonth());
   if(t&&(v===null||Math.abs(v)>1000))return toast('Bitte eine Stundenzahl eingeben.');
   if(key<ym(ACC_YEAR,ACC_MONTH))return toast('Das Konto beginnt im April 2026.');
+  // Ein neuer Stand ersetzt alle späteren, damit er in die Folgemonate weiterläuft
+  if(t)for(const [k,old] of Object.entries(all('stand')))if(k>key&&old!==null)setting('stand',k,null);
   setting('stand',key,t?Math.round(v*60):null);$('kInput').value='';toast(t?'Stundenkonto angepasst':'Anpassung entfernt');
 };
 $('wSave').onclick=()=>{
