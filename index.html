@@ -79,13 +79,14 @@ button:disabled{opacity:.45}
 .cbox.off .chead>span:first-child{color:var(--done)}
 .chead>span:first-child{grid-column:1/-1}.chead>span:nth-child(2){grid-column:2}
 .mrow.zero{display:none}
+.cbox button.take{width:100%;margin:6px 0}
 .cbox h4{margin:8px 0 0;font-size:15px}
 .cbox.rest p{margin:2px 0 6px}
 .ritem{border-top:1px solid #8884;padding:7px 0;font-size:14px}.ritem small{display:block}
 .two-btn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#cmpOut h3{margin:16px 0 4px;font-size:16px}
-#cmpOut .sum{margin:0 0 4px}
-#cmpOut .sum.ok{color:var(--plan)}#cmpOut .sum.bad{color:var(--done)}
+:is(#cmpOut,#cmpOut2) h3{margin:16px 0 4px;font-size:16px}
+:is(#cmpOut,#cmpOut2) .sum{margin:0 0 4px}
+:is(#cmpOut,#cmpOut2) .sum.ok{color:var(--plan)}:is(#cmpOut,#cmpOut2) .sum.bad{color:var(--done)}
 .crow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #8884}
 .crow small{display:block;color:var(--ink);font-weight:400}
 .crow button{flex:none;font-size:13px;padding:8px}
@@ -105,6 +106,8 @@ button:disabled{opacity:.45}
 .set button{min-height:40px;padding:4px 10px}
 .set.mini{font-size:13px;color:var(--mute)}.set.mini input{flex:0 0 90px;min-height:34px}
 details{font-size:13px;color:var(--mute)}summary{min-height:32px;cursor:pointer}
+details.fold{color:var(--ink);font-size:inherit}.fold>summary h2{display:inline;margin:0}.fold>summary{line-height:32px}
+.fold>button{width:100%}
 @media (prefers-color-scheme:dark){.cd{color:#e0701a}.co{color:#ffa630}.cy{color:#ffd43b}}
 .week{margin:10px 2px 6px}
 .day{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;margin-bottom:6px;font-weight:500}
@@ -201,16 +204,17 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     <div class="mute"><span id="rateText"></span> Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz.</div>
   </section>
   <section class="card">
-    <h2 id="jTitle">Jahr</h2>
+    <details class="fold money" id="foldJ"><summary><h2 id="jTitle">Jahr</h2></summary>
     <div class="mrow"><span>Löhne</span><b id="jPay"></b></div>
     <div class="mrow"><span>Weihnachtsgeld</span><b id="jX"></b></div>
     <div class="mrow"><span>Urlaubsgeld</span><b id="jU"></b></div>
     <div class="mrow total"><span>Jahres-Brutto</span><b id="jAll"></b></div>
     <div class="mrow total cg"><span>Jahres-Netto<small id="jNetInfo"></small></span><b id="jNet"></b></div>
     <div class="mute">Januar bis Dezember. Tage ohne Eintrag zählen wie geplant.</div>
+  </details>
   </section>
   <section class="card">
-    <h2 id="xTitle">Weihnachtsgeld</h2>
+    <details class="fold money" id="foldX"><summary><h2 id="xTitle">Weihnachtsgeld</h2></summary>
     <div class="set"><span>Stunden</span><input id="xHours" inputmode="decimal" aria-label="Weihnachtsgeld Stunden"></div>
     <div class="set"><span>Lohn €</span><input id="xRate" inputmode="decimal" aria-label="Stundenlohn nur für das Weihnachtsgeld"></div>
     <div class="mute">Eigener Lohn gilt nur für das Weihnachtsgeld in diesem November. Leer = normaler Stundenlohn.</div>
@@ -218,14 +222,16 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     <div class="mrow"><span>Voller Betrag<small id="xInfo"></small></span><b id="xFull"></b></div>
     <div class="mrow total"><span>Du bekommst brutto</span><b id="xGross"></b></div>
     <div class="mrow total cg"><span>Netto<small id="xNetInfo"></small></span><b id="xNet"></b></div>
+  </details>
   </section>
   <section class="card">
-    <h2 id="uTitle">Urlaubsgeld</h2>
+    <details class="fold money" id="foldU"><summary><h2 id="uTitle">Urlaubsgeld</h2></summary>
     <div class="set"><span>Stunden</span><input id="uHours" inputmode="decimal" aria-label="Urlaubsgeld Stunden"></div>
     <div class="set mini"><span>Lohn € nur Urlaubsgeld</span><input id="uRate" inputmode="decimal" aria-label="Stundenlohn nur für das Urlaubsgeld"></div>
     <div class="mrow"><span>Berechnung</span><small id="uInfo"></small></div>
     <div class="mrow total"><span>Du bekommst brutto</span><b id="uGross"></b></div>
     <div class="mrow total cg"><span>Netto<small id="uNetInfo"></small></span><b id="uNet"></b></div>
+  </details>
   </section>
   <input type="file" id="pic" accept="image/*" hidden>
   <div class="acts">
@@ -240,13 +246,22 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     <p>Gilt ab dem gewählten Monat, bis eine neuere Änderung beginnt. Leer speichern entfernt die Änderung dieses Monats.</p>
     <div id="wList"></div>
   </details>
-  <section class="card" id="cmpCard">
-    <h2>Abgleichen</h2>
-    <p class="mute">Foto 1: die Tage mit Stunden. Foto 2: Zeitkonto und Lohnzeilen. Beide bleiben auf deinem Gerät.</p>
-    <div class="two-btn"><button type="button" id="cmpBtn">1. Foto Zeiten</button><button type="button" id="cmpBtn2">2. Foto Daten</button></div>
-    <input type="file" id="cmpPic" accept="image/*" hidden>
-    <div class="set" id="cmpMonthRow" hidden><span>Monat der Abrechnung</span><input type="month" id="cmpMonth"></div>
-    <div id="cmpOut" aria-live="polite"></div>
+  <section class="card">
+    <details class="fold" id="cmpCard"><summary><h2>Abgleich Zeiten</h2></summary>
+      <p class="mute">Foto 1: die Tage mit Stunden. Es bleibt auf deinem Gerät.</p>
+      <button type="button" id="cmpBtn">1. Foto Zeiten</button>
+      <div class="set" id="cmpMonthRow" hidden><span>Monat</span><input type="month" id="cmpMonth"></div>
+      <div id="cmpOut" aria-live="polite"></div>
+    </details>
+  </section>
+  <section class="card">
+    <details class="fold" id="cmpCard2"><summary><h2>Abgleich Brutto / Netto</h2></summary>
+      <p class="mute">Foto 2: der Kasten mit Brutto und Netto. Es bleibt auf deinem Gerät.</p>
+      <button type="button" id="cmpBtn2">2. Foto Brutto/Netto</button>
+      <input type="file" id="cmpPic" accept="image/*" hidden>
+      <div class="set" id="cmpMonthRow2" hidden><span>Monat</span><input type="month" id="cmpMonth2"></div>
+      <div id="cmpOut2" aria-live="polite"></div>
+    </details>
   </section>
   <button type="button" id="animBtn" aria-pressed="true">⚽ Fußball-Animation: An</button>
 </main>
@@ -307,7 +322,8 @@ function soll(k){
 }
 // Einstellungen: jede Änderung gilt ab ihrem Monat, bis eine neuere beginnt
 const SKEY='arbeitszeit_settings_v1';
-const DEFAULTS={wage:{'0000-01':2060,'2026-11':2118},stand:{'2026-11':2400},
+// nt: aus der Abrechnung übernommenes Netto (Auszahlung in Cent), gilt nur für diesen Monat
+const DEFAULTS={nt:{},nb:{},wage:{'0000-01':2060,'2026-11':2118},stand:{'2026-11':2400},
   xh:{'0000-01':156},xp:{'0000-01':40},uh:{'0000-01':117},xr:{},ur:{},pct:{'0000-01':0.67}};
 let saved={};try{saved=JSON.parse(localStorage.getItem(SKEY))||{}}catch{}
 const all=name=>({...DEFAULTS[name],...saved[name]});
@@ -460,8 +476,9 @@ function month(){
   }
   $('pAll').textContent=euro(gross);
   const nKey=ym(y,m);
-  $('pNet').textContent='≈ '+euro(netto(gross,nKey)-CLOTHING);
-  $('pNetInfo').textContent=percent(nKey)+' vom Brutto, minus Kleidung';
+  const taken=all('nt')[nKey];
+  $('pNet').textContent=taken?euro(taken):'≈ '+euro(netto(gross,nKey)-CLOTHING);
+  $('pNetInfo').textContent=taken?percent(nKey)+' vom Brutto, laut Abrechnung':percent(nKey)+' vom Brutto, minus Kleidung';
   $('nGross').placeholder='Brutto: '+(gross/100).toFixed(2).replace('.',',')+' €';
   $('nGross').dataset.app=gross;
   $('rateText').textContent=euro(RATE)+' pro Stunde.';
@@ -471,7 +488,7 @@ function month(){
   $('jPay').textContent=euro(year);$('jX').textContent=euro(x.gross);$('jU').textContent=euro(u.gross);
   $('jAll').textContent=euro(total);
   // Netto je Monat mit dem dort gültigen Prozentsatz, Sonderzahlungen im Juni und November
-  const net12=months.reduce((sum,g,i)=>sum+netto(g+(i===5?u.gross:0)+(i===10?x.gross:0),ym(y,i))-CLOTHING,0);
+  const net12=months.reduce((sum,g,i)=>sum+(all('nt')[ym(y,i)]??netto(g+(i===5?u.gross:0)+(i===10?x.gross:0),ym(y,i))-CLOTHING),0);
   $('jNet').textContent='≈ '+euro(net12);
   $('jNetInfo').textContent=(total?(Math.round((net12+12*CLOTHING)/total*10000)/100).toLocaleString('de-DE'):'0')+' % im Schnitt, abzüglich 12 × 9,71 € Kleidung';
   for(const [p,b,title] of [['x',x,'Weihnachtsgeld'],['u',u,'Urlaubsgeld']]){
@@ -1237,9 +1254,12 @@ function readSheet(img,wide=3600){
   }
   if(!table){
     // nur die Lohnzeilen: als Maß dienen die linke Textkante und das Ende der Betrag-Spalte
-    const ref=findRef();if(!ref)return null;
-    const none=[];none.pay=readPay(ref.left,ref.width,0,H);
-    return Object.keys(none.pay.rows).length?none:null;
+    const ref=findRef(), none=[];
+    none.pay=ref?readPay(ref.left,ref.width,0,H):{rows:{}};
+    if(Object.keys(none.pay.rows).length)return none;
+    const sums=readBox();if(!sums)return null;
+    none.pay={rows:{},...sums};
+    return none;
   }
   const days=[];
   for(let day=1;day<=31;day++){
@@ -1265,6 +1285,58 @@ function readSheet(img,wide=3600){
   }
   {const left=table.v[0].a, width=table.v[16].b-left, top=Math.round(table.h[2].b+4);days.pay=readPay(left,width,top,Math.min(H,Math.round(top+width*.6)))}
   return days;
+  // Zahl in einem Feld lesen; alle Werte haben zwei Nachkommastellen
+  function number(x0,x1,y0,y1){
+    const found=blobs(x0,y0,x1,y1);if(!found.length)return{};
+    const big=Math.max(...found.map(b=>b.h));let text='',neg=false,bad=false;
+    for(const b of found){
+      if(b.h<big*.45){if(!text&&b.w>b.h*1.4)neg=true;continue}
+      const n=Math.max(1,Math.round(b.w/(b.h*.68)));
+      for(let i=0;i<n;i++){const m=best({x0:b.x0+b.w*i/n,y0:b.y0,w:b.w/n,h:b.h},digits);if(m.score>.2)bad=true;text+=m.t}
+    }
+    return text.length<3?{}:{v:(neg?-1:1)*+text/100,bad};
+  }
+  // Foto nur vom Kasten: Beschriftung links, Werte rechts, Spalte für Spalte
+  function readBox(){
+    const columns=[];
+    for(let y=0,start=null;y<H;y++){
+      let ink=false;for(let x=0;x<W;x++)if(lum[y*W+x]<INK){ink=true;break}
+      if(ink&&start===null)start=y;
+      if(!ink&&start!==null){
+        const h=y-start;
+        if(h>12&&h<W*.12){
+          const parts=[];
+          for(const c of blobs(0,start,W,y)){
+            const last=parts[parts.length-1];
+            if(last&&c.x0-last.x1<h*.9)last.x1=Math.max(last.x1,c.x1);else parts.push({x0:c.x0,x1:c.x1});
+          }
+          for(const part of parts){
+            const n=number(part.x0,part.x1,start,y);if(n.v===undefined||n.bad)continue;
+            let col=columns.find(c=>Math.abs(c.x-part.x1)<h*.8);
+            if(!col)columns.push(col={x:part.x1,values:[]});
+            col.values.push(n.v);
+          }
+        }
+        start=null;
+      }
+    }
+    // die linke passende Spalte ist "Monat"
+    for(const col of columns.sort((a,b)=>a.x-b.x)){const found=totals(col.values);if(found)return found}
+    return null;
+  }
+  // Gesamtbrutto − Steuer − SV = Netto (zugleich die Gegenprobe)
+  function totals(sums){
+    for(let i=0;i+3<sums.length;i++){
+      const[brutto,steuer,sv,netto_]=sums.slice(i,i+4);
+      if(brutto>100&&netto_>0&&Math.abs(brutto-steuer-sv-netto_)<.015){
+        const out={brutto,netto:netto_,abzug:Math.round((steuer+sv)*100)/100};
+        const[plus_,minus_,aus]=sums.slice(i+4,i+7);
+        if(aus!==undefined&&Math.abs(netto_+plus_-minus_-aus)<.015)out.aus=aus;
+        return out;
+      }
+    }
+    return null;
+  }
   function findRef(){
     // schwarze Ränder neben dem Bild nicht mitzählen
     const skip=new Uint8Array(W);
@@ -1288,17 +1360,6 @@ function readSheet(img,wide=3600){
       let ink=false;for(let x=left-Math.round(width*.003);x<at_(.045);x++)if(lum[y*W+x]<INK){ink=true;break}
       if(ink&&start===null)start=y;
       if(!ink&&start!==null){const h=y-start;if(h>width*.006&&h<width*.022)bands.push([start,y]);start=null}
-    }
-    // Zahl in einem Feld lesen; alle Werte haben zwei Nachkommastellen
-    function number(x0,x1,y0,y1){
-      const found=blobs(x0,y0,x1,y1);if(!found.length)return{};
-      const big=Math.max(...found.map(b=>b.h));let text='',neg=false,bad=false;
-      for(const b of found){
-        if(b.h<big*.45){if(!text&&b.w>b.h*1.4)neg=true;continue}
-        const n=Math.max(1,Math.round(b.w/(b.h*.68)));
-        for(let i=0;i<n;i++){const m=best({x0:b.x0+b.w*i/n,y0:b.y0,w:b.w/n,h:b.h},digits);if(m.score>.2)bad=true;text+=m.t}
-      }
-      return text.length<3?{}:{v:(neg?-1:1)*+text/100,bad};
     }
     let below=0;
     for(const[a,b]of bands){
@@ -1330,14 +1391,7 @@ function readSheet(img,wide=3600){
       if(ink&&start===null)start=y;
       if(!ink&&start!==null){const h=y-start;if(h>width*.006&&h<width*.022){const n=number(at_(.8),at_(.915),start-3,y+Math.round(width*.004));if(n.v!==undefined&&!n.bad)sums.push(n.v)}start=null}
     }
-    for(let i=0;i+3<sums.length;i++){
-      const[brutto,steuer,sv,netto_]=sums.slice(i,i+4);
-      if(brutto>100&&Math.abs(brutto-steuer-sv-netto_)<.015){
-        pay.brutto=brutto;pay.netto=netto_;pay.abzug=Math.round((steuer+sv)*100)/100;
-        const[plus_,minus_,aus]=sums.slice(i+4,i+7);
-        if(aus!==undefined&&Math.abs(netto_+plus_-minus_-aus)<.015)pay.aus=aus;
-        break}
-    }
+    Object.assign(pay,totals(sums));
     return pay;
   }
 }
@@ -1425,6 +1479,8 @@ $('sOk').onclick=()=>{
 };
 // ---------- Abgleich: Foto der Abrechnung gegen die eigenen Einträge ----------
 const LOHNART={'0020':'Krankstunden','0100':'Normalstunden inkl. Überstunden','0101':'Überstundenzuschlag 25 %','0022':'Feiertagsstunden','0102':'Überstundenzuschlag 50 %','0130':'Urlaubsgeld','0145':'Weihnachtsgeld','0900':'Zugang Arbeitszeitkonto','0910':'Abgang Arbeitszeitkonto','0950':'Kürzung Leistungsstunden','0205':'Berufsbekleidung'};
+// vorerst werden vom Geld nur Brutto und Netto abgeglichen; die Lohnzeilen bleiben ausgeblendet
+const SUMS_ONLY=true;
 let cmpDays=null, cmpKey='', cmpSmall=false, cmpAus=0;
 document.body.dataset.cmp='1';
 const de=(v,n=2)=>v.toLocaleString('de-DE',{minimumFractionDigits:n,maximumFractionDigits:n});
@@ -1506,23 +1562,22 @@ function compareLines(days,y,m){
   };
   // Cent-Beträge: kleine Rundungen aus den Minuten gelten als gleich
   const cent=.05+wage*.02;
-  // Brutto und Netto zuerst. Das Netto der App ist nur geschätzt, darum gilt 1 % Abweichung noch als gleich
+  // Brutto und Netto zuerst
   {
-    const g=group('Brutto / Netto'), pay=days.pay;
-    const gross=monthGross(y,m)+(m===10?x.gross:0)+(m===5?u.gross:0), net_=netto(gross,key);
-    // Brutto kommt nur vom Foto, nie zusammengerechnet
-    const brutto=pay.brutto, clothing=rows['0205']?.betrag??-CLOTHING/100;
-    const aus=pay.aus??(cmpAus||undefined), net=pay.netto??(cmpAus?cmpAus-clothing:undefined);
-    const abzug=pay.abzug??(net!==undefined&&brutto!==undefined?brutto-net:undefined);
-    const near=(net||0)*.01;
+    const g=group('Brutto / Netto'), pay=days.pay, taken=all('nt')[key];
+    // Brutto der App = "Gesamt brutto" der Gehalt-Karte, Netto = was dort als Netto steht
+    const gross=monthGross(y,m)+(m===10?x.gross:0)+(m===5?u.gross:0), net_=taken??netto(gross,key)-CLOTHING;
+    // beides kommt nur vom Foto (die Auszahlung kann man auch eintippen)
+    const clothing=rows['0205']?.betrag??-CLOTHING/100;
+    const aus=pay.aus??(pay.netto!==undefined?Math.round((pay.netto+clothing)*100)/100:cmpAus||undefined);
     const put=(label,mine,list,tol)=>{
       if(list===undefined)g.lines.push({label,app:value(mine,'eur'),list:'–',state:'info'});else line(g,label,mine,list,'eur',tol);
     };
-    put('Gesamtbrutto',gross/100,brutto,1);
-    put('Steuer + Sozial\u00adabgaben ≈',(gross-net_)/100,abzug,near);
-    put('Netto ≈',net_/100,net,near);
-    put('Auszahlung ≈',(net_-CLOTHING)/100,aus,near);
-    g.manual=pay.netto===undefined;
+    put('Gesamtbrutto',gross/100,pay.brutto,1);
+    put(taken?'Netto':'Netto ≈',net_/100,aus,.004);
+    g.manual=pay.netto===undefined&&pay.aus===undefined;
+    g.key=key;g.taken=taken;g.gross=pay.brutto!==undefined?Math.round(pay.brutto*100):gross;
+    g.take=aus!==undefined&&Math.abs(net_/100-aus)>.004?Math.round(aus*100):0;
   }
   // wie auf der Abrechnung: alles aus einer Lohnzeile steht zusammen in einem Fenster
   for(const code of ['0900','0022','0020','0100','0101','0102','0130','0145','0910','0950','0205']){
@@ -1544,12 +1599,34 @@ function compareLines(days,y,m){
     title:`${code} ${LOHNART[code]||'Unbekannte Lohnart'}`,
     text:[['menge','Menge',''],['faktor','Faktor',' €'],['prozent','Prozent',' %'],['betrag','Betrag',' €']].filter(([f])=>row[f]!==undefined).map(([f,n,u])=>`${n} ${de(row[f])}${u}`).join(' · ')+(row.check===false?' · unsicher gelesen':'')
   }));
+  if(SUMS_ONLY)return{groups:groups.filter(g=>g.title==='Brutto / Netto'),rest:[]};
   return{groups:groups.filter(g=>g.lines.length),rest};
 }
 function markDiffs(){
   const bad=new Set();
   if(cmpSheet&&cmpKey){const[y,m]=cmpKey.split('-').map(Number);for(const r of compareDays(cmpDays,y,m-1))if(r.state==='bad')bad.add(r.k)}
   for(const b of $('cal').querySelectorAll('[data-d]'))b.classList.toggle('diff',bad.has(b.dataset.d));
+}
+// Netto aus der Abrechnung übernehmen: der Betrag gilt für diesen Monat, der Prozentsatz wird angepasst
+function takeNet(key,cents,gross){
+  const share=(cents+CLOTHING)/gross, [y,m]=key.split('-').map(Number);
+  if(share>.3&&share<=1){
+    if(!all('nb')[key]){
+      // Juni und November sind durch die Sonderzahlung untypisch: danach gilt wieder der alte Satz
+      const next=ym(y,m), special=(m===6||m===11)&&all('pct')[next]==null, old=ratio(next);
+      setting('nb',key,{pct:saved.pct?.[key]??null,next:special?next:null});
+      if(special)setting('pct',next,old);
+    }
+    setting('pct',key,share);
+  }
+  setting('nt',key,cents);
+  toast(`Netto übernommen: ${percent(key)} vom Brutto`);
+}
+function dropNet(key){
+  const before=all('nb')[key];
+  if(before){setting('pct',key,before.pct);if(before.next)setting('pct',before.next,null);setting('nb',key,null)}
+  setting('nt',key,null);
+  toast('Netto wieder geschätzt');
 }
 function showCompare(){
   if(!cmpDays)return;
@@ -1572,9 +1649,10 @@ function showCompare(){
   const free=days.filter(r=>r.state==='empty').map(r=>dayDate(r.k).getDate()+'.');
   if(cmpSheet&&free.length)out.push(el('p','mute',`Freitag ${free.join(' und ')} steht nicht auf der Liste und ist nicht eingetragen. Die App rechnet ihn trotzdem mit 6 Std.`));
   if(cmpSmall)out.push(el('p','sum bad','Das Bild ist klein. Bitte jeden Wert selbst prüfen.'));
-  if(!cmpPay){out.push(el('p','mute','Für die Abrechnung noch „2. Foto Daten“ wählen.'));$('cmpOut').replaceChildren(...out);return}
-  out.push(el('h3','','Abrechnung'));
-  if(!cmpSheet)out.push(el('p','mute','Ohne „1. Foto Zeiten“ weiß ich nicht, welche Tage krank waren. Krankstunden und Normalstunden können deshalb abweichen.'));
+  $('cmpOut').replaceChildren(...out);
+  out=[];
+  if(!cmpPay){$('cmpOut2').replaceChildren();return}
+  if(!cmpSheet&&!SUMS_ONLY)out.push(el('p','mute','Ohne „1. Foto Zeiten“ weiß ich nicht, welche Tage krank waren. Krankstunden und Normalstunden können deshalb abweichen.'));
   if(!groups.length&&!rest.length)out.push(el('p','','Keine Lohnzeilen erkannt.'));
   for(const g of groups){
     const box=el('div',g.lines.some(l=>l.state==='bad')?'cbox off':'cbox');
@@ -1590,6 +1668,9 @@ function showCompare(){
       input.onchange=()=>{const v=number(input.value.replace(/[€\s]/g,'').replace(/\.(?=\d{3}(\D|$))/g,''));cmpAus=v>0?v:0;showCompare()};
       set.append(input);box.append(set,el('p','mute','Gesamtbrutto und Netto konnte ich nicht vom Foto lesen. Fotografiere den Kasten unten zusammen mit den Lohnzeilen. Die Auszahlung kannst du auch eintippen.'));
     }
+    const action=(text,run)=>{const b=el('button','take',text);b.type='button';b.onclick=run;box.append(b)};
+    if(g.take)action(`Netto ${de(g.take/100)} € übernehmen`,()=>takeNet(g.key,g.take,g.gross));
+    if(g.taken)action('Übernommenes Netto entfernen',()=>dropNet(g.key));
     out.push(box);
   }
   if(groups.some(g=>g.lines.some(l=>l.state==='warn')))out.push(el('p','mute','? = unsicher gelesen, bitte am Foto prüfen.'));
@@ -1598,17 +1679,18 @@ function showCompare(){
     for(const x of rest){const item=el('div','ritem');item.append(el('b','',x.title),el('small','',x.text));box.append(item)}
     out.push(box);
   }
-  $('cmpOut').replaceChildren(...out);
+  $('cmpOut2').replaceChildren(...out);
 }
 let cmpSheet=null, cmpPay=null, cmpWant='sheet', smallSheet=false, smallPay=false;
 $('cmpBtn').onclick=()=>{cmpWant='sheet';$('cmpPic').click()};
 $('cmpBtn2').onclick=()=>{cmpWant='pay';$('cmpPic').click()};
-$('cmpMonth').onchange=()=>{cmpKey=$('cmpMonth').value;if(cmpKey){const[y,m]=cmpKey.split('-').map(Number);shown=new Date(y,m-1,1,12);render()}};
+for(const id of ['cmpMonth','cmpMonth2'])$(id).onchange=()=>{cmpKey=$(id).value;$('cmpMonth').value=$('cmpMonth2').value=cmpKey;if(cmpKey){const[y,m]=cmpKey.split('-').map(Number);shown=new Date(y,m-1,1,12);render()}};
 $('cmpPic').onchange=()=>{
   const f=$('cmpPic').files[0];$('cmpPic').value='';if(!f)return;
   const img=new Image(), url=URL.createObjectURL(f);
-  $('cmpOut').textContent='Foto wird gelesen …';
-  const want=cmpWant, fail=text=>{$('cmpOut').textContent=text;if(cmpDays){const e=document.createElement('p');e.className='sum bad';e.textContent=text;showCompare();$('cmpOut').prepend(e)}};
+  const want=cmpWant, box=$(want==='pay'?'cmpOut2':'cmpOut');
+  box.textContent='Foto wird gelesen …';
+  const fail=text=>{box.textContent=text;if(cmpDays){const e=document.createElement('p');e.className='sum bad';e.textContent=text;showCompare();box.prepend(e)}};
   img.onload=()=>setTimeout(()=>{
     let days=null;
     try{
@@ -1623,22 +1705,26 @@ $('cmpPic').onchange=()=>{
     }catch(e){console.error(e)}
     URL.revokeObjectURL(url);
     // ein Foto kann auch beides enthalten
-    const times=days&&days.some(d=>d.min!==null), lines=days&&Object.keys(days.pay.rows).length;
+    const times=days&&days.some(d=>d.min!==null), rowCount=days&&Object.keys(days.pay.rows).length, lines=days&&(rowCount||days.pay.brutto!==undefined);
     if(want==='sheet'&&!times)return fail('Keine Tage erkannt. Bitte bei „1. Foto Zeiten“ die Tabelle mit den Tagen wählen.');
-    if(want==='pay'&&!lines)return fail('Keine Lohnzeilen erkannt. Bitte bei „2. Foto Daten“ den Teil mit Lohnart und Betrag wählen.');
+    if(want==='pay'&&!lines)return fail('Brutto und Netto nicht erkannt. Bitte den Kasten von Gesamtbrutto bis Auszahlung ganz und scharf aufnehmen.');
     if(times){cmpSheet=[...days];smallSheet=img.width<1200;$('cmpBtn').textContent='✓ Zeiten geladen'}
-    if(lines){cmpAus=0;cmpPay=days.pay;smallPay=img.width<1200;$('cmpBtn2').textContent='✓ Daten geladen'}
+    if(lines){cmpAus=0;cmpPay=days.pay;smallPay=!!rowCount&&img.width<1200;$('cmpBtn2').textContent='✓ Brutto/Netto geladen'}
     cmpDays=Object.assign([...(cmpSheet||[])],{pay:cmpPay||{rows:{}}});cmpSmall=smallSheet||smallPay;
     const now=new Date(), before=new Date(now.getFullYear(),now.getMonth()-1,1,12);
-    cmpKey=cmpSheet||cmpDays.pay.rows['0145']||cmpDays.pay.rows['0130']?payMonth(cmpDays):ym(before.getFullYear(),before.getMonth());
-    $('cmpMonth').value=cmpKey;$('cmpMonthRow').hidden=false;
+    cmpKey=cmpSheet||cmpDays.pay.rows['0145']||cmpDays.pay.rows['0130']?payMonth(cmpDays):cmpKey||ym(before.getFullYear(),before.getMonth());
+    box.textContent='';
+    $('cmpMonth').value=$('cmpMonth2').value=cmpKey;
+    if(cmpSheet)$('cmpMonthRow').hidden=false;
+    if(cmpPay)$('cmpMonthRow2').hidden=false;
     const[y,m]=cmpKey.split('-').map(Number);shown=new Date(y,m-1,1,12);render();
   },60);
-  img.onerror=()=>{$('cmpOut').textContent='Bild konnte nicht geöffnet werden.'};
+  img.onerror=()=>{box.textContent='Bild konnte nicht geöffnet werden.'};
   img.src=url;
 };
 render();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+// die Geld-Fenster sind beim Öffnen der App immer zu, auch wenn sie nur im Hintergrund war
+document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const d of document.querySelectorAll('details.money'))d.open=false;else render()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
 // Freestyle-Spieler im Hintergrund: hält den Ball hoch, zeigt Tricks und läuft nach links und rechts
