@@ -61,6 +61,36 @@ button:disabled{opacity:.45}
 #vacList .mrow.total.cg{color:#14612d}
 @media (prefers-color-scheme:dark){#vacList .mrow.total.cg{color:#3ddc68}}
 #animBtn{width:100%}
+:root{--done:#c81e14;--plan:#157a35}
+@media (prefers-color-scheme:dark){:root{--done:#ff6b5e;--plan:#3ddc68}}
+#vacList .mrow.vac.done,#vacList .mrow.vac.done small,#vacSum .done{color:var(--done)}
+#vacList .mrow.vac.plan,#vacList .mrow.vac.plan small,#vacSum .plan{color:var(--plan)}
+.cal .diff{outline:4px solid #ff1f1f;box-shadow:inset 0 0 0 1.5px #fff}
+.cbox{border:1px solid #8886;border-radius:12px;padding:4px 10px;margin:10px 0;background:#8881}
+.cline{display:grid;grid-template-columns:minmax(0,1fr) 5.6em 6.4em;align-items:stretch;border-top:1px solid #8884;font-size:14px}
+.cline>span{padding:7px 0;overflow-wrap:anywhere}
+.cline>span+span{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cline>span:nth-child(3){border-left:2px solid #8888;margin-left:8px;padding-left:4px}
+.cline.chead{border-top:0;font-weight:700}
+.cline.chead>span+span{font-size:12px;color:var(--mute);align-self:end}
+.cline.bad{color:var(--done);font-weight:700}
+.cline.ok>span:nth-child(3){color:var(--plan)}
+.cline.warn>span:nth-child(3){color:#c77700}
+.cbox.off .chead>span:first-child{color:var(--done)}
+.chead>span:first-child{grid-column:1/-1}.chead>span:nth-child(2){grid-column:2}
+.mrow.zero{display:none}
+.cbox h4{margin:8px 0 0;font-size:15px}
+.cbox.rest p{margin:2px 0 6px}
+.ritem{border-top:1px solid #8884;padding:7px 0;font-size:14px}.ritem small{display:block}
+.two-btn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#cmpOut h3{margin:16px 0 4px;font-size:16px}
+#cmpOut .sum{margin:0 0 4px}
+#cmpOut .sum.ok{color:var(--plan)}#cmpOut .sum.bad{color:var(--done)}
+.crow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #8884}
+.crow small{display:block;color:var(--ink);font-weight:400}
+.crow button{flex:none;font-size:13px;padding:8px}
+.crow.bad>span,.crow small.differs{color:var(--done);font-weight:700}
+.crow.ok>span{color:var(--plan)}.crow.warn>span{color:#c77700}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:10px 0;font-size:13px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}
 .cg{color:#14612d}.cr{color:#c62828}
@@ -155,6 +185,7 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     <div class="mrow cd"><span>Feiertage<small id="pHolH"></small></span><b id="pHol"></b></div>
     <div class="mrow cy"><span>Urlaub<small id="pVacH"></small></span><b id="pVac"></b></div>
     <div class="mrow co"><span>Überstunden-Zuschlag 25 %<small id="pZuH"></small></span><b id="pZu"></b></div>
+    <div class="mrow co" id="pSatRow" hidden><span>Samstags-Zuschlag 50 %<small id="pSatH"></small></span><b id="pSat"></b></div>
     <div class="mrow co" id="pSunRow" hidden><span>Sonntags-Zuschlag 75 %<small id="pSunH"></small></span><b id="pSun"></b></div>
     <div class="mrow co"><span>Ausgezahlte Stunden über 60<small id="pOtH"></small></span><b id="pOt"></b></div>
     <div class="mrow" id="pXRow" hidden><span>Weihnachtsgeld</span><b id="pX"></b></div>
@@ -209,6 +240,14 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     <p>Gilt ab dem gewählten Monat, bis eine neuere Änderung beginnt. Leer speichern entfernt die Änderung dieses Monats.</p>
     <div id="wList"></div>
   </details>
+  <section class="card" id="cmpCard">
+    <h2>Abgleichen</h2>
+    <p class="mute">Foto 1: die Tage mit Stunden. Foto 2: Zeitkonto und Lohnzeilen. Beide bleiben auf deinem Gerät.</p>
+    <div class="two-btn"><button type="button" id="cmpBtn">1. Foto Zeiten</button><button type="button" id="cmpBtn2">2. Foto Daten</button></div>
+    <input type="file" id="cmpPic" accept="image/*" hidden>
+    <div class="set" id="cmpMonthRow" hidden><span>Monat der Abrechnung</span><input type="month" id="cmpMonth"></div>
+    <div id="cmpOut" aria-live="polite"></div>
+  </section>
   <button type="button" id="animBtn" aria-pressed="true">⚽ Fußball-Animation: An</button>
 </main>
 <dialog id="vacDlg" aria-labelledby="vacTitle">
@@ -329,6 +368,12 @@ let shown=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
 // Brutto eines Monats in Cent, gleiche Regeln wie im Gehaltsfenster
 // Gearbeitete Minuten an Sonntagen: 75 % Zuschlag anstelle der 25 % für Überstunden
 const SUNDAY=.75;
+// Samstags: die ersten 2 Stunden mit 25 %, alles darüber mit 50 %
+function saturday(y,m){
+  let sum=0;
+  for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1))if(d.getDay()===6)sum+=Math.max(0,overtime(iso(d))-120);
+  return sum;
+}
 function sunday(y,m){
   let sum=0;
   for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1))if(d.getDay()===0)sum+=overtime(iso(d));
@@ -345,7 +390,7 @@ function monthGross(y,m){
     else if(work&&data[k]==='frei')vacMin+=hours;
   }
   const acc=account(y,m), RATE=at('wage',ym(y,m)), c=(min,f)=>Math.round(min*RATE*f/60);
-  return c(target,1)+c(holMin,1)+c(vacMin,1)+c(otMin-sunday(y,m),OT_FACTOR-1)+c(sunday(y,m),SUNDAY)+c(acc?acc.paid:otMin,1);
+  return c(target,1)+c(holMin,1)+c(vacMin,1)+c(otMin-sunday(y,m)-saturday(y,m),OT_FACTOR-1)+c(saturday(y,m),.5)+c(sunday(y,m),SUNDAY)+c(acc?acc.paid:otMin,1);
 }
 // Kalenderwoche nach ISO 8601
 function isoWeek(d){const t=new Date(d);t.setDate(t.getDate()+3-(t.getDay()+6)%7);const f=new Date(t.getFullYear(),0,4,12);return 1+Math.round(((t-f)/864e5-3+(f.getDay()+6)%7)/7)}
@@ -390,6 +435,8 @@ function month(){
   $('mSal').className=bal<0?'cr':bal>0?'co':'';
   $('payTitle').textContent='Gehalt '+$('mName').textContent;
   const RATE=at('wage',ym(y,m)), sunMin=sunday(y,m);
+  const satMin=saturday(y,m);
+  $('pSatRow').hidden=!satMin;
   $('pSunRow').hidden=!sunMin;
   const line=(id,min,factor)=>{const c=Math.round(min*RATE*factor/60);$(id).textContent=euro(c);$(id+'H').textContent=dur(min)+' Std.';return c};
   const acc=account(y,m);
@@ -405,7 +452,7 @@ function month(){
     $(id).classList.add('two');
     $(id).innerHTML=`<span>${$(id).textContent}</span><span class="dec">${t[1]}${dec.toFixed(2).replace('.',',')}</span>`;
   }
-  let gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin-sunMin,OT_FACTOR-1)+(sunMin?line('pSun',sunMin,SUNDAY):0)+line('pOt',acc?acc.paid:otMin,1);
+  let gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin-sunMin-satMin,OT_FACTOR-1)+(satMin?line('pSat',satMin,.5):0)+(sunMin?line('pSun',sunMin,SUNDAY):0)+line('pOt',acc?acc.paid:otMin,1);
   // Sonderzahlungen: Urlaubsgeld im Juni, Weihnachtsgeld im November
   for(const [p,id,at_] of [['x','pX',10],['u','pU',5]]){
     $(id+'Row').hidden=m!==at_;
@@ -468,8 +515,17 @@ function save(k,end,text){
   const ok=change({[k]:end});
   toast(ok?text:'Speichern auf diesem Gerät nicht möglich.',{[k]:before});
 }
+// Zeilen, in denen nur Nullen stehen, werden nicht gezeigt (Summen bleiben)
+function hideZeros(){
+  for(const row of document.querySelectorAll('.card .mrow')){
+    const t=row.querySelector('b')?.textContent||'';
+    row.classList.toggle('zero',!row.classList.contains('total')&&/\d/.test(t)&&!/[1-9]/.test(t));
+  }
+}
 function render(){
   month();
+  hideZeros();
+  if(document.body.dataset.cmp){markDiffs();showCompare()}
   $('csv').disabled=$('clear').disabled=!Object.keys(data).length;
 }
 let editing=null, exactMode=false; // true: Std./Min./Sek. gelten statt Feierabend
@@ -517,8 +573,8 @@ $('free').onclick=()=>{
   const ok=change(Object.fromEntries(list.map(k=>[k,'frei'])));
   toast(ok?`${list.length} ${list.length===1?'Tag':'Tage'} Urlaub eingetragen`:'Speichern auf diesem Gerät nicht möglich.',before);
 };
-$('prev').onclick=()=>{shown.setMonth(shown.getMonth()-1);month()};
-$('next').onclick=()=>{shown.setMonth(shown.getMonth()+1);month()};
+$('prev').onclick=()=>{shown.setMonth(shown.getMonth()-1);month();hideZeros()};
+$('next').onclick=()=>{shown.setMonth(shown.getMonth()+1);month();hideZeros()};
 for(const p of ['x','u']){
   const key=()=>bonus(p,shown.getFullYear()).key.slice(0,4)+'-01';
   // Änderung gilt ab dem angezeigten Jahr
@@ -1040,13 +1096,16 @@ function openVacations(){
   const fmt=k=>dayDate(k).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
   const all=ranges.flatMap(r=>r.days), taken=all.filter(k=>k<=today).length, days=n=>n+(n===1?' Tag':' Tage');
   $('vacTitle').textContent='Urlaub '+y;
-  $('vacSum').textContent=all.length?`Genommen: ${days(taken)} · Geplant: ${days(all.length-taken)}`:'Für dieses Jahr ist noch kein Urlaub eingetragen.';
+  if(all.length){
+    const part=(cls,text)=>{const e=document.createElement('b');e.className=cls;e.textContent=text;return e};
+    $('vacSum').replaceChildren(part('done',`Genommen: ${days(taken)}`),' · ',part('plan',`Geplant: ${days(all.length-taken)}`));
+  }else $('vacSum').textContent='Für dieses Jahr ist noch kein Urlaub eingetragen.';
   $('vacList').replaceChildren(...ranges.map(r=>{
     const state=r.to<=today?'genommen':r.from>today?'geplant':'läuft gerade';
-    const row=document.createElement('div');row.className='mrow vac';
+    const row=document.createElement('div');row.className='mrow vac '+(state==='geplant'?'plan':'done');
     const left=document.createElement('span'), small=document.createElement('small'), count=document.createElement('b');
     left.textContent=r.from===r.to?fmt(r.from):`${fmt(r.from)} – ${fmt(r.to)}`;
-    small.textContent=state;small.className=state==='geplant'?'cy':'';left.append(small);
+    small.textContent=state;left.append(small);
     count.textContent=days(r.days.length);row.append(left,count);return row;
   }));
   $('vacDlg').showModal();
@@ -1061,7 +1120,7 @@ function openCalc(){
     ['+','Urlaub','',calcParts.vacMin],['+','Feiertage','',calcParts.holMin],['−','Minusstunden','',calcParts.negMin],['=','Insgesamt','',calcParts.all]];
   $('vacTitle').textContent='So wird gerechnet';
   $('vacSum').textContent=$('mName').textContent;
-  $('vacList').replaceChildren(...lines.map(([sign,name,note,min])=>{
+  $('vacList').replaceChildren(...lines.filter(l=>l[0]==='='||Math.round(l[3]*60)).map(([sign,name,note,min])=>{
     const row=document.createElement('div');row.className='mrow vac'+(sign==='='?' total cg':'');
     const left=document.createElement('span'), value=document.createElement('b');
     left.textContent=(sign?sign+' ':'')+name;
@@ -1115,22 +1174,28 @@ function readSheet(img,wide=3600){
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const g=cv.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,0,0,W,H);
   const px=g.getImageData(0,0,W,H).data, lum=new Uint8Array(W*H);
-  for(let i=0;i<W*H;i++)lum[i]=(px[i*4]*3+px[i*4+1]*6+px[i*4+2])/10;
+  const marked_=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++){const red=px[i*4],gr=px[i*4+1],bl=px[i*4+2];if(red>90&&red-gr>50&&red-bl>50){marked_[i]=1;lum[i]=255}else lum[i]=(red*3+gr*6+bl)/10}
   const LINE=215, INK=160;
   const group=a=>{const out=[];for(const v of a){const l=out[out.length-1];if(l&&v-l[l.length-1]<=2)l.push(v);else out.push([v])}return out.map(l=>({a:l[0],b:l[l.length-1],m:(l[0]+l[l.length-1])/2}))};
   // waagerechte Linien: lange durchgehende Strecken
   const rows=[];
-  for(let y=0;y<H;y++){let run=0,best=0;for(let x=0;x<W;x++){if(lum[y*W+x]<LINE){if(++run>best)best=run}else run=0}if(best>W*.5)rows.push(y)}
+  for(let y=0;y<H;y++){// eine rote Markierung quer über der Linie unterbricht sie nicht
+    let run=0,dark=0,ok=false;
+    for(let x=0;x<W;x++){
+      const line=lum[y*W+x]<LINE;
+      if(line||marked_[y*W+x]){run++;if(line)dark++;if(run>W*.5&&dark>W*.35){ok=true;break}}else run=dark=0;
+    }
+    if(ok)rows.push(y)}
   const hl=group(rows);let table=null;
   for(let i=0;i+2<hl.length;i++){
     const[a,b,c]=[hl[i],hl[i+1],hl[i+2]], h1=b.m-a.m, h2=c.m-b.m;
     if(h1<20||Math.abs(h1-h2)>h1*.2)continue;
     const cols=[];
-    for(let x=0;x<W;x++){let n=0;for(let y=a.b+1;y<c.a;y++)if(lum[y*W+x]<LINE||(x+1<W&&lum[y*W+x+1]<LINE))n++;if(n>(c.a-a.b)*.93)cols.push(x)}
+    for(let x=0;x<W;x++){let n=0,m=0;for(let y=a.b+1;y<c.a;y++){const i=y*W+x;if(lum[i]<LINE||(x+1<W&&lum[i+1]<LINE))n++;else if(marked_[i])m++}if(n+m>(c.a-a.b)*.93&&n>(c.a-a.b)*.6)cols.push(x)}
     const vl=group(cols).filter(v=>v.b-v.a<14);
     if(vl.length>=17){table={h:[a,b,c],v:vl.slice(0,17)};break}
   }
-  if(!table)return null;
   // zusammenhängende schwarze Flecken in einem Bereich
   function blobs(x0,y0,x1,y1){
     const w=x1-x0, h=y1-y0, seen=new Uint8Array(w*h), out=[];
@@ -1170,6 +1235,12 @@ function readSheet(img,wide=3600){
     for(const t of list){let s=0;for(let i=0;i<v.length;i++)s+=(v[i]-t.v[i])**2;s=s/v.length+Math.abs(Math.log(b.w/b.h/t.ratio))*.12;if(s<score){score=s;win=t.t}}
     return{t:win,score};
   }
+  if(!table){
+    // nur die Lohnzeilen: als Maß dienen die linke Textkante und das Ende der Betrag-Spalte
+    const ref=findRef();if(!ref)return null;
+    const none=[];none.pay=readPay(ref.left,ref.width,0,H);
+    return Object.keys(none.pay.rows).length?none:null;
+  }
   const days=[];
   for(let day=1;day<=31;day++){
     const r=day<=16?0:1, c=day<=16?day-1:day-17;
@@ -1189,10 +1260,86 @@ function readSheet(img,wide=3600){
     }
     const low=blobs(x0,mid,Math.round(x0+(x1-x0)*.75),y1).filter(b=>b.h>(y1-y0)*.15&&b.h<(y1-y0)*.45);
     // die großen grauen Tageszahlen sind heller als INK und werden so übergangen
-    if(low.length){const word=low.map(b=>best(b,letters).t).join('');out.code=['FEI','TU'].includes(word)?word:'?'}
+    if(low.length){const word=low.map(b=>best(b,letters).t).join('');out.code=['FEI','TU','K'].includes(word)?word:'?'}
     days.push(out);
   }
+  {const left=table.v[0].a, width=table.v[16].b-left, top=Math.round(table.h[2].b+4);days.pay=readPay(left,width,top,Math.min(H,Math.round(top+width*.6)))}
   return days;
+  function findRef(){
+    // schwarze Ränder neben dem Bild nicht mitzählen
+    const skip=new Uint8Array(W);
+    for(let x=0;x<W;x++){let n=0;for(let y=0;y<H;y+=3)if(lum[y*W+x]<INK)n++;if(n>H/3*.6)skip[x]=1}
+    const bands=[];
+    for(let y=0,start=null,l=W,rt=0;y<H;y++){
+      let a=-1,b=-1;for(let x=0;x<W;x++)if(!skip[x]&&lum[y*W+x]<INK){if(a<0)a=x;b=x}
+      if(a>=0){if(start===null){start=y;l=a;rt=b}else{l=Math.min(l,a);rt=Math.max(rt,b)}}
+      else if(start!==null){if(y-start>8)bands.push({a:start,b:y,l,r:rt});start=null}
+    }
+    const common=(list,key,tol)=>{let best=null,n=0;for(const x of list){const same=list.filter(o=>Math.abs(o[key]-x[key])<=tol);if(same.length>n){n=same.length;best=x[key]}}return{v:best,n}};
+    const L=common(bands,'l',W*.004);if(L.n<3)return null;
+    const R=common(bands.filter(b=>Math.abs(b.l-L.v)<=W*.004&&b.r-b.l>W*.5),'r',W*.004);if(R.n<2)return null;
+    return{left:L.v,width:(R.v-L.v)/.898};
+  }
+  // Lohnzeilen unter der Tabelle: Lohnart (4 Ziffern), Menge, Faktor, Prozent, Betrag
+  function readPay(left,width,top,end){
+    const at_=f=>Math.min(W,Math.round(left+width*f)), pay={rows:{}};
+    const bands=[];
+    for(let y=top,start=null;y<end;y++){
+      let ink=false;for(let x=left-Math.round(width*.003);x<at_(.045);x++)if(lum[y*W+x]<INK){ink=true;break}
+      if(ink&&start===null)start=y;
+      if(!ink&&start!==null){const h=y-start;if(h>width*.006&&h<width*.022)bands.push([start,y]);start=null}
+    }
+    // Zahl in einem Feld lesen; alle Werte haben zwei Nachkommastellen
+    function number(x0,x1,y0,y1){
+      const found=blobs(x0,y0,x1,y1);if(!found.length)return{};
+      const big=Math.max(...found.map(b=>b.h));let text='',neg=false,bad=false;
+      for(const b of found){
+        if(b.h<big*.45){if(!text&&b.w>b.h*1.4)neg=true;continue}
+        const n=Math.max(1,Math.round(b.w/(b.h*.68)));
+        for(let i=0;i<n;i++){const m=best({x0:b.x0+b.w*i/n,y0:b.y0,w:b.w/n,h:b.h},digits);if(m.score>.2)bad=true;text+=m.t}
+      }
+      return text.length<3?{}:{v:(neg?-1:1)*+text/100,bad};
+    }
+    let below=0;
+    for(const[a,b]of bands){
+      const y0=a-3, y1=b+Math.round(width*.006);
+      const code=blobs(left-Math.round(width*.003),y0,at_(.05),y1).filter(c=>c.h>(b-a)*.55);
+      // eng stehende Ziffern trennen
+      const read=code.flatMap(c=>{const n=Math.max(1,Math.round(c.w/(c.h*.72)));return Array.from({length:n},(_,i)=>best({x0:c.x0+c.w*i/n,y0:c.y0,w:c.w/n,h:c.h},digits))});
+      // Überschriften aus Buchstaben passen schlecht auf Ziffern und fallen hier raus
+      if(!read.length||read.length>4||read.reduce((a,m)=>a+m.score,0)/read.length>.17)continue;
+      const text=read.map(m=>m.t).join('');
+      if(text==='1'){
+        const s=number(at_(.47),at_(.575),y0,y1), g=number(at_(.72),at_(.815),y0,y1);
+        if(s.v!==undefined&&!s.bad)pay.saldo=s.v;if(g.v!==undefined&&!g.bad)pay.gesamt=g.v;continue;
+      }
+      if(!/^0\d{3}$/.test(text))continue;
+      const row={};
+      for(const[f,from,to]of[['menge',.47,.575],['faktor',.58,.65],['prozent',.66,.718],['betrag',.82,.915]]){
+        const n=number(at_(from),at_(to),y0,y1);if(n.v===undefined)continue;
+        row[f]=n.v;if(n.bad)row.check=false;
+      }
+      // Gegenprobe: Menge × Faktor (× Prozent) muss den Betrag ergeben
+      if(row.menge!==undefined&&row.faktor!==undefined&&row.betrag!==undefined&&Math.abs(row.menge*row.faktor*(row.prozent??100)/100-row.betrag)>.03)row.check=false;
+      if(Object.keys(row).length){pay.rows[text]=row;below=b+2}
+    }
+    // Kasten unten, Spalte "Monat": Gesamtbrutto − Steuer − SV = Netto (zugleich die Gegenprobe)
+    const sums=[];
+    for(let y=below||top,start=null;y<H;y++){
+      let ink=false;for(let x=at_(.8);x<at_(.915);x++)if(lum[y*W+x]<INK){ink=true;break}
+      if(ink&&start===null)start=y;
+      if(!ink&&start!==null){const h=y-start;if(h>width*.006&&h<width*.022){const n=number(at_(.8),at_(.915),start-3,y+Math.round(width*.004));if(n.v!==undefined&&!n.bad)sums.push(n.v)}start=null}
+    }
+    for(let i=0;i+3<sums.length;i++){
+      const[brutto,steuer,sv,netto_]=sums.slice(i,i+4);
+      if(brutto>100&&Math.abs(brutto-steuer-sv-netto_)<.015){
+        pay.brutto=brutto;pay.netto=netto_;pay.abzug=Math.round((steuer+sv)*100)/100;
+        const[plus_,minus_,aus]=sums.slice(i+4,i+7);
+        if(aus!==undefined&&Math.abs(netto_+plus_-minus_-aus)<.015)pay.aus=aus;
+        break}
+    }
+    return pay;
+  }
 }
 // Monat raten: FEI muss auf einen Feiertag mit passender Stundenzahl fallen
 function guessMonth(days){
@@ -1275,6 +1422,220 @@ $('sOk').onclick=()=>{
   shown=new Date(y,m-1,1,12);
   const ok=change(changes);$('sheet').close();window.scrollTo(0,0);
   toast(ok?'Zeiten aus der Liste übernommen':'Speichern auf diesem Gerät nicht möglich.',before);
+};
+// ---------- Abgleich: Foto der Abrechnung gegen die eigenen Einträge ----------
+const LOHNART={'0020':'Krankstunden','0100':'Normalstunden inkl. Überstunden','0101':'Überstundenzuschlag 25 %','0022':'Feiertagsstunden','0102':'Überstundenzuschlag 50 %','0130':'Urlaubsgeld','0145':'Weihnachtsgeld','0900':'Zugang Arbeitszeitkonto','0910':'Abgang Arbeitszeitkonto','0950':'Kürzung Leistungsstunden','0205':'Berufsbekleidung'};
+let cmpDays=null, cmpKey='', cmpSmall=false, cmpAus=0;
+document.body.dataset.cmp='1';
+const de=(v,n=2)=>v.toLocaleString('de-DE',{minimumFractionDigits:n,maximumFractionDigits:n});
+// Monat raten: auf der Liste stehen an Wochenenden normalerweise keine Stunden
+function payMonth(days){
+  for(const[code,month_]of[['0145',10],['0130',5]])if(days.pay.rows[code]){const t=new Date();return ym(t.getMonth()>=month_?t.getFullYear():t.getFullYear()-1,month_)}
+  const d=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);let best=null,low=1e9;
+  for(let i=0;i<14;i++,d.setMonth(d.getMonth()-1)){
+    const y=d.getFullYear(), m=d.getMonth(), hol=holidays(y);let score=0;
+    for(const x of days){
+      const day=new Date(y,m,x.day,12), w=day.getDay(), has=x.min!==null||x.code;
+      if(day.getMonth()!==m){if(has)score+=5;continue}
+      if(has&&(w===0||w===6))score+=3;
+      if(!has&&w>0&&w<6&&!hol.has(iso(day))&&day<new Date())score+=1;
+      if(x.code==='FEI'&&!hol.has(iso(day)))score+=4;
+    }
+    if(score<low){low=score;best=ym(y,m)}
+  }
+  return best;
+}
+function compareDays(days,y,m){
+  const today=iso(new Date()), hol=holidays(y), out=[];
+  for(const x of days){
+    const d=new Date(y,m,x.day,12);if(d.getMonth()!==m)continue;
+    const k=iso(d), w=d.getDay(), has=k in data, mine=has&&data[k]!=='frei'?net(k):null;
+    const list=x.code==='FEI'?'Feiertag':x.code==='TU'?'Urlaub':x.min===null?'–':de(x.min/60)+' Std.'+(x.code==='K'?' (krank)':'');
+    const app=!has?'kein Eintrag':data[k]==='frei'?'Urlaub':de(mine/60)+' Std.';
+    let state, take;
+    // weder auf der Liste noch eingetragen: nichts zu vergleichen
+    if(x.min===null&&!x.code&&!x.unsure&&!has){if(w===5&&!hol.has(k)&&k<today)out.push({k,state:'empty'});continue}
+    if(x.min!==null&&mine!==null&&Math.abs(mine-x.min)<=1.2&&x.code!=='?'){state='ok'}
+    else if(x.unsure||x.code==='?'){state='warn';take=undefined}
+    else if(x.code==='FEI'){state=hol.has(k)&&mine===null?'ok':'bad';take=null}
+    else if(x.code==='TU'){state=data[k]==='frei'?'ok':'bad';take='frei'}
+    else if(x.min!==null){
+      // Die Liste hat nur zwei Nachkommastellen: bis etwa eine Minute gilt als gleich
+      state=mine!==null&&Math.abs(mine-x.min)<=1.2?'ok':'bad';take='h'+x.min;
+    }else{
+      state='bad';take=null;
+    }
+    out.push({k,list,app,state,take});
+  }
+  return out;
+}
+function compareLines(days,y,m){
+  const key=ym(y,m), wage=at('wage',key)/100, hol=holidays(y), sick=new Set(days.filter(x=>x.code==='K').map(x=>iso(new Date(y,m,x.day,12))));
+  let normal=0, ill=0, ot=0, holidayMin=0;
+  for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1)){
+    const k=iso(d), worked=k in data&&data[k]!=='frei'?net(k):0;
+    if(sick.has(k))ill+=worked;else normal+=worked;
+    if(hol.has(k)&&d.getDay()>0&&d.getDay()<6&&data[k]!=='frei')holidayMin+=d.getDay()===5?360:480;
+    ot+=overtime(k);if(!(k in data)&&d.getDay()===5&&!hol.has(k))ot+=360-OT_FRIDAY;
+  }
+  const acc=account(y,m), x=bonus('x',y), u=bonus('u',y), h=v=>v/60;
+  const sun=sunday(y,m), sat=saturday(y,m), extra=h(ot-sun-sat);
+  const app={
+    '0022':{menge:h(holidayMin),faktor:wage,betrag:h(holidayMin)*wage},
+    '0020':{menge:h(ill),faktor:wage,betrag:h(ill)*wage},
+    '0100':{menge:h(normal),faktor:wage,betrag:h(normal)*wage},
+    '0101':{menge:extra,faktor:wage,prozent:25,betrag:extra*wage*.25},
+    '0102':{menge:h(sat),faktor:wage,prozent:50,betrag:h(sat)*wage*.5},
+    '0130':m===5?{menge:u.hours,faktor:u.rate/100,betrag:u.gross/100}:null,
+    '0145':m===10?{menge:x.hours,faktor:x.rate/100,prozent:x.pct,betrag:x.gross/100}:null,
+    '0900':acc&&{menge:h(acc.plus),faktor:wage,betrag:h(acc.plus)*wage},
+    '0910':acc&&{menge:h(acc.cut+acc.paid),faktor:wage,betrag:h(acc.cut+acc.paid)*wage},
+    '0950':acc&&{menge:-h(acc.plus),faktor:wage,betrag:-h(acc.plus)*wage},
+    '0205':{betrag:-CLOTHING/100}
+  };
+  // die Werte in dieselben Fenster sortieren wie in der App
+  const rows=days.pay.rows, used=new Set(), groups=[];
+  const UNIT={h:['',' Std.'],eur:['',' €'],pct:['',' %']};
+  const value=(v,unit)=>de(v)+UNIT[unit][1];
+  const group=title=>{const g={title,lines:[]};groups.push(g);return g};
+  const line=(g,label,mine,list,unit,tol,unsure)=>{
+    if(list===undefined)return;
+    const has=typeof mine==='number';
+    if(Math.abs(list)<.005&&(!has||Math.abs(mine)<.005))return;
+    g.lines.push({label,app:has?value(mine,unit):'–',list:value(list,unit),state:unsure?'warn':!has?'info':Math.abs(list-mine)>tol+1e-9?'bad':'ok'});
+  };
+  // Cent-Beträge: kleine Rundungen aus den Minuten gelten als gleich
+  const cent=.05+wage*.02;
+  // Brutto und Netto zuerst. Das Netto der App ist nur geschätzt, darum gilt 1 % Abweichung noch als gleich
+  {
+    const g=group('Brutto / Netto'), pay=days.pay;
+    const gross=monthGross(y,m)+(m===10?x.gross:0)+(m===5?u.gross:0), net_=netto(gross,key);
+    // Brutto kommt nur vom Foto, nie zusammengerechnet
+    const brutto=pay.brutto, clothing=rows['0205']?.betrag??-CLOTHING/100;
+    const aus=pay.aus??(cmpAus||undefined), net=pay.netto??(cmpAus?cmpAus-clothing:undefined);
+    const abzug=pay.abzug??(net!==undefined&&brutto!==undefined?brutto-net:undefined);
+    const near=(net||0)*.01;
+    const put=(label,mine,list,tol)=>{
+      if(list===undefined)g.lines.push({label,app:value(mine,'eur'),list:'–',state:'info'});else line(g,label,mine,list,'eur',tol);
+    };
+    put('Gesamtbrutto',gross/100,brutto,1);
+    put('Steuer + Sozial\u00adabgaben ≈',(gross-net_)/100,abzug,near);
+    put('Netto ≈',net_/100,net,near);
+    put('Auszahlung ≈',(net_-CLOTHING)/100,aus,near);
+    g.manual=pay.netto===undefined;
+  }
+  // wie auf der Abrechnung: alles aus einer Lohnzeile steht zusammen in einem Fenster
+  for(const code of ['0900','0022','0020','0100','0101','0102','0130','0145','0910','0950','0205']){
+    const row=rows[code], mine=app[code], title=`${code} ${LOHNART[code]}`;
+    if(!row){
+      // steht nicht auf der Abrechnung, obwohl die App Geld dafür rechnet
+      if(rows['0100']&&mine&&Math.abs(mine.betrag)>.01&&code!=='0020')group(title).lines.push({label:'Betrag',app:value(mine.betrag,'eur'),list:'fehlt',state:'bad'});
+      continue;
+    }
+    used.add(code);const g=group(title);
+    for(const[f,label,unit,tol]of[['menge','Menge','h',.02],['faktor','Faktor','eur',.004],['prozent','Prozent','pct',.004],['betrag','Betrag','eur',code==='0205'?.004:cent]])
+      line(g,label,mine?.[f],row[f],unit,tol,row.check===false);
+  }
+  let g=group('Zeitkonto');
+  line(g,'Saldo im Monat',acc?h(acc.plus-acc.cut-acc.paid):null,days.pay.saldo,'h',.021);
+  line(g,'Stand Monatsende',acc?h(acc.end):null,days.pay.gesamt,'h',.021);
+  // alles, wofür die App kein Gegenstück hat
+  const rest=Object.entries(rows).filter(([code])=>!used.has(code)).map(([code,row])=>({
+    title:`${code} ${LOHNART[code]||'Unbekannte Lohnart'}`,
+    text:[['menge','Menge',''],['faktor','Faktor',' €'],['prozent','Prozent',' %'],['betrag','Betrag',' €']].filter(([f])=>row[f]!==undefined).map(([f,n,u])=>`${n} ${de(row[f])}${u}`).join(' · ')+(row.check===false?' · unsicher gelesen':'')
+  }));
+  return{groups:groups.filter(g=>g.lines.length),rest};
+}
+function markDiffs(){
+  const bad=new Set();
+  if(cmpSheet&&cmpKey){const[y,m]=cmpKey.split('-').map(Number);for(const r of compareDays(cmpDays,y,m-1))if(r.state==='bad')bad.add(r.k)}
+  for(const b of $('cal').querySelectorAll('[data-d]'))b.classList.toggle('diff',bad.has(b.dataset.d));
+}
+function showCompare(){
+  if(!cmpDays)return;
+  const[y,m]=(cmpKey||'').split('-').map(Number);if(!y)return;
+  const days=compareDays(cmpDays,y,m-1), {groups,rest}=compareLines(cmpDays,y,m-1);
+  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+  let out=[];const good=days.filter(r=>r.state==='ok').length, bad=days.filter(r=>r.state==='bad').length, warn=days.filter(r=>r.state==='warn').length;
+  if(cmpSheet)out.push(el('h3','','Tage'),el('p','sum '+(bad?'bad':'ok'),[good&&`${good} stimmen`,bad&&`${bad} stimmen nicht`,warn&&`${warn} unsicher gelesen`].filter(Boolean).join(' · ')));
+  for(const r of days.filter(r=>r.state==='bad'||r.state==='warn')){
+    const row=el('div','crow '+r.state), text=el('span','',nice(r.k).replace(/\.\d{4}$/,'.'));
+    text.append(el('small',r.state==='bad'?'differs':'',`Liste: ${r.list} · Du: ${r.app}${r.state==='warn'?' · unsicher gelesen, bitte selbst prüfen':''}`));
+    row.append(text);
+    if(r.state==='bad'&&r.take!==undefined){
+      const b=el('button','','Liste übernehmen');b.type='button';
+      b.onclick=()=>{const before={[r.k]:data[r.k]??null};const ok=change({[r.k]:r.take});toast(ok?'Aus der Liste übernommen':'Speichern auf diesem Gerät nicht möglich.',before)};
+      row.append(b);
+    }
+    out.push(row);
+  }
+  const free=days.filter(r=>r.state==='empty').map(r=>dayDate(r.k).getDate()+'.');
+  if(cmpSheet&&free.length)out.push(el('p','mute',`Freitag ${free.join(' und ')} steht nicht auf der Liste und ist nicht eingetragen. Die App rechnet ihn trotzdem mit 6 Std.`));
+  if(cmpSmall)out.push(el('p','sum bad','Das Bild ist klein. Bitte jeden Wert selbst prüfen.'));
+  if(!cmpPay){out.push(el('p','mute','Für die Abrechnung noch „2. Foto Daten“ wählen.'));$('cmpOut').replaceChildren(...out);return}
+  out.push(el('h3','','Abrechnung'));
+  if(!cmpSheet)out.push(el('p','mute','Ohne „1. Foto Zeiten“ weiß ich nicht, welche Tage krank waren. Krankstunden und Normalstunden können deshalb abweichen.'));
+  if(!groups.length&&!rest.length)out.push(el('p','','Keine Lohnzeilen erkannt.'));
+  for(const g of groups){
+    const box=el('div',g.lines.some(l=>l.state==='bad')?'cbox off':'cbox');
+    const head=el('div','cline chead');head.append(el('span','',g.title),el('span','','App'),el('span','','Abrechnung'));box.append(head);
+    for(const l of g.lines){
+      const row=el('div','cline '+l.state);
+      row.append(el('span','',l.label),el('span','',l.app),el('span','',l.list+(l.state==='warn'&&/\d/.test(l.list)?' ?':'')));box.append(row);
+    }
+    if(g.manual){
+      const set=el('div','set'), input=el('input');
+      input.inputMode='decimal';input.placeholder='Auszahlung laut Abrechnung €';input.setAttribute('aria-label',input.placeholder);
+      if(cmpAus)input.value=de(cmpAus);
+      input.onchange=()=>{const v=number(input.value.replace(/[€\s]/g,'').replace(/\.(?=\d{3}(\D|$))/g,''));cmpAus=v>0?v:0;showCompare()};
+      set.append(input);box.append(set,el('p','mute','Gesamtbrutto und Netto konnte ich nicht vom Foto lesen. Fotografiere den Kasten unten zusammen mit den Lohnzeilen. Die Auszahlung kannst du auch eintippen.'));
+    }
+    out.push(box);
+  }
+  if(groups.some(g=>g.lines.some(l=>l.state==='warn')))out.push(el('p','mute','? = unsicher gelesen, bitte am Foto prüfen.'));
+  if(rest.length){
+    const box=el('div','cbox rest');box.append(el('h4','','Nicht zugeordnet'),el('p','mute','Dafür hat die App keinen eigenen Wert.'));
+    for(const x of rest){const item=el('div','ritem');item.append(el('b','',x.title),el('small','',x.text));box.append(item)}
+    out.push(box);
+  }
+  $('cmpOut').replaceChildren(...out);
+}
+let cmpSheet=null, cmpPay=null, cmpWant='sheet', smallSheet=false, smallPay=false;
+$('cmpBtn').onclick=()=>{cmpWant='sheet';$('cmpPic').click()};
+$('cmpBtn2').onclick=()=>{cmpWant='pay';$('cmpPic').click()};
+$('cmpMonth').onchange=()=>{cmpKey=$('cmpMonth').value;if(cmpKey){const[y,m]=cmpKey.split('-').map(Number);shown=new Date(y,m-1,1,12);render()}};
+$('cmpPic').onchange=()=>{
+  const f=$('cmpPic').files[0];$('cmpPic').value='';if(!f)return;
+  const img=new Image(), url=URL.createObjectURL(f);
+  $('cmpOut').textContent='Foto wird gelesen …';
+  const want=cmpWant, fail=text=>{$('cmpOut').textContent=text;if(cmpDays){const e=document.createElement('p');e.className='sum bad';e.textContent=text;showCompare();$('cmpOut').prepend(e)}};
+  img.onload=()=>setTimeout(()=>{
+    let days=null;
+    try{
+      days=readSheet(img);
+      // zweite Lesung in anderer Größe: weicht etwas ab, gilt der Wert als unsicher
+      const second=days&&readSheet(img,3100);
+      if(second){
+        days.forEach((d,i)=>{if(second[i]&&(d.min!==second[i].min||d.code!==second[i].code))d.unsure=true});
+        for(const[code,row]of Object.entries(days.pay.rows)){const o=second.pay.rows[code]||{};if(['menge','faktor','prozent','betrag'].some(f=>row[f]!==o[f]))row.check=false}
+        for(const f of['saldo','gesamt','brutto','netto'])if(days.pay[f]!==second.pay[f])delete days.pay[f];
+      }
+    }catch(e){console.error(e)}
+    URL.revokeObjectURL(url);
+    // ein Foto kann auch beides enthalten
+    const times=days&&days.some(d=>d.min!==null), lines=days&&Object.keys(days.pay.rows).length;
+    if(want==='sheet'&&!times)return fail('Keine Tage erkannt. Bitte bei „1. Foto Zeiten“ die Tabelle mit den Tagen wählen.');
+    if(want==='pay'&&!lines)return fail('Keine Lohnzeilen erkannt. Bitte bei „2. Foto Daten“ den Teil mit Lohnart und Betrag wählen.');
+    if(times){cmpSheet=[...days];smallSheet=img.width<1200;$('cmpBtn').textContent='✓ Zeiten geladen'}
+    if(lines){cmpAus=0;cmpPay=days.pay;smallPay=img.width<1200;$('cmpBtn2').textContent='✓ Daten geladen'}
+    cmpDays=Object.assign([...(cmpSheet||[])],{pay:cmpPay||{rows:{}}});cmpSmall=smallSheet||smallPay;
+    const now=new Date(), before=new Date(now.getFullYear(),now.getMonth()-1,1,12);
+    cmpKey=cmpSheet||cmpDays.pay.rows['0145']||cmpDays.pay.rows['0130']?payMonth(cmpDays):ym(before.getFullYear(),before.getMonth());
+    $('cmpMonth').value=cmpKey;$('cmpMonthRow').hidden=false;
+    const[y,m]=cmpKey.split('-').map(Number);shown=new Date(y,m-1,1,12);render();
+  },60);
+  img.onerror=()=>{$('cmpOut').textContent='Bild konnte nicht geöffnet werden.'};
+  img.src=url;
 };
 render();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
