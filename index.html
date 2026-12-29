@@ -39,7 +39,8 @@ button:disabled{opacity:.45}
 .sums b{display:block;font-size:22px}
 .mrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .mrow:last-of-type{margin-bottom:8px}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:4px}
+.cal{display:grid;grid-template-columns:20px repeat(7,minmax(0,1fr));gap:4px;margin-top:4px}
+.cal .kw{align-self:center;text-align:center;font-size:11px;color:var(--mute)}
 .wd{margin-top:12px;text-align:center;font-size:12px;color:var(--mute)}
 .cal button{min-height:48px;padding:2px 0;border-radius:8px;line-height:1.2;font-weight:600}
 .cal small{display:block;font-size:11px;font-weight:500;min-height:13px}
@@ -48,7 +49,8 @@ button:disabled{opacity:.45}
 .hol{background:#a84b00!important;color:#fff!important;border-color:#a84b00!important}
 .neg{background:#d32f2f!important;color:#fff!important;border-color:#d32f2f!important}
 .url{background:#ffd43b!important;color:#2b2200!important;border-color:#ffd43b!important}
-.cal .today{outline:3px solid var(--ink);outline-offset:-1px}
+.cal .today{outline:3px solid #ff2d2d;outline-offset:1px}
+.cal .today:not(.neg):not(.hol):not(.url):not(.ot):not(.g8):not(.g6){color:#ff2d2d}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:10px 0;font-size:13px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}
 .cg{color:#14612d}.cr{color:#c62828}
@@ -57,6 +59,11 @@ button:disabled{opacity:.45}
 .ot{background:#ff9500!important;color:#2b1800!important;border-color:#ff9500!important}
 .mrow small{display:block;font-size:12px;color:var(--mute)}
 .total{font-size:19px;font-weight:700}
+.mrow.tiny{font-size:13px;color:var(--mute)}
+.set{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.set input{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px 8px;-webkit-appearance:none;appearance:none;font-size:16px}
+.set button{min-height:40px;padding:4px 10px}
+details{font-size:13px;color:var(--mute)}summary{min-height:32px;cursor:pointer}
 @media (prefers-color-scheme:dark){.cd{color:#e0701a}.co{color:#ffa630}.cy{color:#ffd43b}}
 .week{margin:10px 2px 6px}
 .day{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;margin-bottom:6px;font-weight:500}
@@ -80,7 +87,7 @@ dialog .acts{margin-top:14px}
   <header class="row"><h1>Arbeitszeit</h1></header>
   <section class="card">
     <div class="row"><button id="prev" aria-label="Voriger Monat">‹</button><h2 id="mName"></h2><button id="next" aria-label="Nächster Monat">›</button></div>
-    <div class="cal wd" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+    <div class="cal wd" aria-hidden="true"><span>KW</span><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
     <div class="cal" id="cal"></div>
     <div class="legend"><span><i class="g8"></i>8 Std.</span><span><i class="g6"></i>Fr 6 Std.</span><span><i class="hol"></i>Feiertag</span><span><i class="neg"></i>Minus</span><span><i class="url"></i>Urlaub</span><span><i class="ot"></i>Überstunden</span></div>
   </section>
@@ -101,6 +108,10 @@ dialog .acts{margin-top:14px}
     <div class="mrow co"><span>Ausgezahlt (über 60 Std.)</span><b id="kPaid"></b></div>
     <div class="mrow co" id="kFixRow" hidden><span>Anpassung auf deinen Stand</span><b id="kFix"></b></div>
     <div class="mrow total co"><span>Stand Monatsende</span><b id="kEnd"></b></div>
+    <details><summary>Stundenkonto anpassen</summary>
+      <div class="set"><input id="kInput" inputmode="decimal" placeholder="Stand in Stunden, z. B. 40" aria-label="Neuer Stand am Monatsende in Stunden"><button type="button" id="kSave">Speichern</button></div>
+      <p>Gilt für das Ende des angezeigten Monats und wird von da an weitergerechnet. Leer speichern entfernt die Anpassung.</p>
+    </details>
   </section>
   <section class="card">
     <h2>Urlaub</h2>
@@ -115,14 +126,33 @@ dialog .acts{margin-top:14px}
     <div class="mrow co"><span>Überstunden-Zuschlag 25 %<small id="pZuH"></small></span><b id="pZu"></b></div>
     <div class="mrow co"><span>Ausgezahlte Stunden über 60<small id="pOtH"></small></span><b id="pOt"></b></div>
     <div class="mrow total"><span>Gesamt brutto</span><b id="pAll"></b></div>
+    <div class="mrow tiny"><span>Berufsbekleidung (vom Netto)</span><span>−9,71 €</span></div>
     <div class="mrow total cg"><span>Netto<small>ca. 67 % vom Brutto</small></span><b id="pNet"></b></div>
-    <div class="mute">21,18 € pro Stunde. Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz.</div>
+    <div class="mute"><span id="rateText"></span> Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz.</div>
   </section>
   <section class="card">
     <h2 id="jTitle">Jahr</h2>
+    <div class="mrow"><span>Löhne</span><b id="jPay"></b></div>
+    <div class="mrow"><span>Weihnachtsgeld</span><b id="jX"></b></div>
+    <div class="mrow"><span>Urlaubsgeld</span><b id="jU"></b></div>
     <div class="mrow total"><span>Jahres-Brutto</span><b id="jAll"></b></div>
-    <div class="mrow total cg"><span>Jahres-Netto<small>ca. 67 % vom Brutto</small></span><b id="jNet"></b></div>
+    <div class="mrow total cg"><span>Jahres-Netto<small>ca. 67 %, abzüglich 12 × 9,71 € Kleidung</small></span><b id="jNet"></b></div>
     <div class="mute">Januar bis Dezember. Tage ohne Eintrag zählen wie geplant.</div>
+  </section>
+  <section class="card">
+    <h2 id="xTitle">Weihnachtsgeld</h2>
+    <div class="set"><span>Stunden</span><input id="xHours" inputmode="decimal" aria-label="Weihnachtsgeld Stunden"></div>
+    <div class="set"><span>Anteil</span><button type="button" id="xDown">−5 %</button><b id="xPct"></b><button type="button" id="xUp">+5 %</button></div>
+    <div class="mrow"><span>Voller Betrag<small id="xInfo"></small></span><b id="xFull"></b></div>
+    <div class="mrow total"><span>Du bekommst brutto</span><b id="xGross"></b></div>
+    <div class="mrow total cg"><span>Netto<small>ca. 67 %</small></span><b id="xNet"></b></div>
+  </section>
+  <section class="card">
+    <h2 id="uTitle">Urlaubsgeld</h2>
+    <div class="set"><span>Stunden</span><input id="uHours" inputmode="decimal" aria-label="Urlaubsgeld Stunden"></div>
+    <div class="mrow"><span>Berechnung</span><small id="uInfo"></small></div>
+    <div class="mrow total"><span>Du bekommst brutto</span><b id="uGross"></b></div>
+    <div class="mrow total cg"><span>Netto<small>ca. 67 %</small></span><b id="uNet"></b></div>
   </section>
   <div class="acts">
     <button id="csv">CSV sichern</button>
@@ -131,6 +161,11 @@ dialog .acts{margin-top:14px}
   </div>
   <input type="file" id="file" accept=".csv,text/csv" hidden>
   <p class="mute">Start ist immer 06:00 Uhr. Pausen 09:30–09:45 und 12:30–13:00 werden abgezogen, auch anteilig. Die Zeiten liegen nur auf diesem Gerät. Sichere sie ab und zu als CSV.</p>
+  <details><summary id="wSum">Stundenlohn ändern</summary>
+    <div class="set"><input type="month" id="wFrom" aria-label="Gültig ab Monat"><input id="wValue" inputmode="decimal" placeholder="€ pro Stunde" aria-label="Neuer Stundenlohn"><button type="button" id="wSave">Speichern</button></div>
+    <p>Gilt ab dem gewählten Monat, bis eine neuere Änderung beginnt. Leer speichern entfernt die Änderung dieses Monats.</p>
+    <div id="wList"></div>
+  </details>
 </main>
 <dialog id="dlg">
   <form id="form">
@@ -167,7 +202,29 @@ function soll(k){
   if(data[k]==='frei'||w===0||w===6||holidays(d.getFullYear()).has(k))return 0;
   return w===5?240:480; // Freitag: 4 Std., darüber Überstunden
 }
-const RATE=2118, OT_FACTOR=1.25, OT_WEEK=480, OT_FRIDAY=240; // Cent, Minuten
+// Einstellungen: jede Änderung gilt ab ihrem Monat, bis eine neuere beginnt
+const SKEY='arbeitszeit_settings_v1';
+const DEFAULTS={wage:{'0000-01':2060,'2026-11':2118},stand:{'2026-11':2400},
+  xh:{'0000-01':156},xp:{'0000-01':40},uh:{'0000-01':117}};
+let saved={};try{saved=JSON.parse(localStorage.getItem(SKEY))||{}}catch{}
+const all=name=>({...DEFAULTS[name],...saved[name]});
+const ym=(y,m)=>`${y}-${pad(m+1)}`;
+function at(name,key){const h=all(name), k=Object.keys(h).filter(k=>k<=key&&h[k]!==null).sort().pop();return k?h[k]:0}
+function setting(name,key,value){
+  (saved[name]??={})[key]=value;
+  if(value===null&&!(key in DEFAULTS[name]))delete saved[name][key];
+  try{localStorage.setItem(SKEY,JSON.stringify(saved))}catch{toast('Speichern auf diesem Gerät nicht möglich.')}
+  render();
+}
+const number=t=>{const v=Number(String(t).trim().replace(',','.'));return String(t).trim()!==''&&Number.isFinite(v)?v:null};
+const CLOTHING=971, netto=c=>Math.round(c*0.67);
+// Weihnachtsgeld rechnet mit dem Lohn im November, Urlaubsgeld mit dem im Juni
+function bonus(p,y){
+  const key=ym(y,p==='x'?10:5), hours=at(p+'h',key), pct=p==='x'?at('xp',key):100, rate=at('wage',key);
+  const full=Math.round(hours*rate);
+  return{key,hours,pct,rate,full,gross:Math.round(full*pct/100)};
+}
+const OT_FACTOR=1.25, OT_WEEK=480, OT_FRIDAY=240; // Cent, Minuten
 function overtime(k){
   if(!data[k]||data[k]==='frei')return 0;
   const d=dayDate(k), w=d.getDay();
@@ -182,7 +239,7 @@ function minus(k){
   return Math.max(0,(w===5?OT_FRIDAY:OT_WEEK)-net(k));
 }
 // Überstundenkonto: sammelt ab April 2026, Stand Ende November 2026 = 40 Std., über 60 Std. wird ausgezahlt
-const ACC_YEAR=2026, ACC_MONTH=3, ACC_START=0, ACC_MAX=3600, ACC_NOV=2400;
+const ACC_YEAR=2026, ACC_MONTH=3, ACC_START=0, ACC_MAX=3600;
 function account(y,m){
   if((y-ACC_YEAR)*12+m-ACC_MONTH<0)return null;
   let end=ACC_START, r;
@@ -194,8 +251,8 @@ function account(y,m){
       plus+=overtime(k);cut+=minus(k);
       if(!data[k]&&d.getDay()===5&&!hol.has(k))plus+=360-OT_FRIDAY;
     }
-    const sum=end+plus-cut, known=f.getFullYear()===2026&&f.getMonth()===10; // November: Stand bekannt
-    const paid=known?0:Math.max(0,sum-ACC_MAX), rest=known?ACC_NOV:sum-paid, fix=known?ACC_NOV-sum:0;
+    const sum=end+plus-cut, set=all('stand')[ym(f.getFullYear(),f.getMonth())], known=set!=null; // selbst eingetragener Stand
+    const paid=known?0:Math.max(0,sum-ACC_MAX), rest=known?set:sum-paid, fix=known?set-sum:0;
     r={start:end,plus,cut,paid,fix,end:rest};end=rest;
   }
   return r;
@@ -214,14 +271,17 @@ function monthGross(y,m){
     if(work&&hol.has(k))holMin+=hours;
     else if(work&&data[k]==='frei')vacMin+=hours;
   }
-  const acc=account(y,m), c=(min,f)=>Math.round(min*RATE*f/60);
+  const acc=account(y,m), RATE=at('wage',ym(y,m)), c=(min,f)=>Math.round(min*RATE*f/60);
   return c(target,1)+c(holMin,1)+c(vacMin,1)+c(otMin,OT_FACTOR-1)+c(acc?acc.paid:otMin,1);
 }
+// Kalenderwoche nach ISO 8601
+function isoWeek(d){const t=new Date(d);t.setDate(t.getDate()+3-(t.getDay()+6)%7);const f=new Date(t.getFullYear(),0,4,12);return 1+Math.round(((t-f)/864e5-3+(f.getDay()+6)%7)/7)}
 function month(){
   const y=shown.getFullYear(), m=shown.getMonth();
   let target=0, holMin=0, vac=0, vacMin=0, otMin=0, negMin=0, fri=0;
   const hol=holidays(y), today=iso(new Date());
-  let cells='<span></span>'.repeat((shown.getDay()+6)%7);
+  let cells='';
+  const kw=d=>`<span class="kw" aria-label="Kalenderwoche ${isoWeek(d)}">${isoWeek(d)}</span>`;
   for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1)){
     const k=iso(d), t=soll(k), o=overtime(k), n=minus(k);target+=t;otMin+=o;negMin+=n;
     if(t&&d.getDay()===5)fri+=360-OT_FRIDAY;
@@ -232,6 +292,8 @@ function month(){
     if(cls==='hol')holMin+=hours*60;
     const txt=data[k]&&data[k]!=='frei'?dur(net(k)):hours&&cls!=='url'?hours+' h':'';
     const label=cls==='url'?'Urlaub':cls==='hol'?'Feiertag '+txt:data[k]?txt+' Stunden gearbeitet':txt;
+    if(d.getDate()===1)cells+=kw(d)+'<span></span>'.repeat((w+6)%7);
+    else if(w===1)cells+=kw(d);
     cells+=`<button type="button" class="${n?'neg':o?'ot':cls}${k===today?' today':''}" data-d="${k}" aria-label="${nice(k)} ${label}">${d.getDate()}<small>${txt}</small></button>`;
     if(cls==='url'&&!hol.has(k)){vac++;vacMin+=hours*60}
   }
@@ -248,6 +310,7 @@ function month(){
   $('mOt').textContent=dur(otMin)+' Std.';
   $('mMin').textContent=(negMin?'−':'')+dur(negMin)+' Std.';
   $('payTitle').textContent='Gehalt '+$('mName').textContent;
+  const RATE=at('wage',ym(y,m));
   const line=(id,min,factor)=>{const c=Math.round(min*RATE*factor/60);$(id).textContent=euro(c);$(id+'H').textContent=dur(min)+' Std.';return c};
   const acc=account(y,m);
   $('kStart').textContent=acc?signed(acc.start):'–';
@@ -259,11 +322,25 @@ function month(){
   $('kEnd').textContent=acc?signed(acc.end):'–';
   const gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin,OT_FACTOR-1)+line('pOt',acc?acc.paid:otMin,1);
   $('pAll').textContent=euro(gross);
-  $('pNet').textContent='≈ '+euro(Math.round(gross*0.67));
+  $('pNet').textContent='≈ '+euro(netto(gross)-CLOTHING);
+  $('rateText').textContent=euro(RATE)+' pro Stunde.';
   let year=0;for(let i=0;i<12;i++)year+=monthGross(y,i);
   $('jTitle').textContent='Jahr '+y;
-  $('jAll').textContent=euro(year);
-  $('jNet').textContent='≈ '+euro(Math.round(year*0.67));
+  const x=bonus('x',y), u=bonus('u',y), total=year+x.gross+u.gross;
+  $('jPay').textContent=euro(year);$('jX').textContent=euro(x.gross);$('jU').textContent=euro(u.gross);
+  $('jAll').textContent=euro(total);
+  $('jNet').textContent='≈ '+euro(netto(total)-12*CLOTHING);
+  for(const [p,b,title] of [['x',x,'Weihnachtsgeld'],['u',u,'Urlaubsgeld']]){
+    $(p+'Title').textContent=`${title} ${y}`;
+    if(document.activeElement!==$(p+'Hours'))$(p+'Hours').value=String(b.hours).replace('.',',');
+    $(p+'Info').textContent=`${String(b.hours).replace('.',',')} Std. × ${euro(b.rate)}`;
+    if(p==='x'){$('xPct').textContent=b.pct+' %';$('xFull').textContent=euro(b.full)}
+    $(p+'Gross').textContent=euro(b.gross);
+    $(p+'Net').textContent='≈ '+euro(netto(b.gross));
+  }
+  const w=all('wage');
+  $('wSum').textContent=`Stundenlohn ändern (${$('mName').textContent}: ${euro(RATE)})`;
+  $('wList').innerHTML=Object.keys(w).filter(k=>w[k]!==null).sort().map(k=>`<div>${k==='0000-01'?'Am Anfang':'ab '+k.slice(5)+'/'+k.slice(0,4)}: ${euro(w[k])}</div>`).join('');
 }
 const nice=k=>dayDate(k).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
 
@@ -325,6 +402,25 @@ $('free').onclick=()=>{
 };
 $('prev').onclick=()=>{shown.setMonth(shown.getMonth()-1);month()};
 $('next').onclick=()=>{shown.setMonth(shown.getMonth()+1);month()};
+for(const p of ['x','u']){
+  const key=()=>bonus(p,shown.getFullYear()).key.slice(0,4)+'-01';
+  // Änderung gilt ab dem angezeigten Jahr
+  $(p+'Hours').onchange=()=>{const v=number($(p+'Hours').value);if(v===null||v<0||v>1000)return render();setting(p+'h',key(),v)};
+  const step=d=>setting(p+'p',key(),Math.min(200,Math.max(0,bonus(p,shown.getFullYear()).pct+d)));
+  if(p==='x'){$('xDown').onclick=()=>step(-5);$('xUp').onclick=()=>step(5)}
+}
+$('kSave').onclick=()=>{
+  const t=$('kInput').value.trim(), v=number(t), key=ym(shown.getFullYear(),shown.getMonth());
+  if(t&&(v===null||Math.abs(v)>1000))return toast('Bitte eine Stundenzahl eingeben.');
+  if(key<ym(ACC_YEAR,ACC_MONTH))return toast('Das Konto beginnt im April 2026.');
+  setting('stand',key,t?Math.round(v*60):null);$('kInput').value='';toast(t?'Stundenkonto angepasst':'Anpassung entfernt');
+};
+$('wSave').onclick=()=>{
+  const from=$('wFrom').value, t=$('wValue').value.trim(), v=number(t);
+  if(!/^\d{4}-\d\d$/.test(from))return toast('Bitte den Monat wählen.');
+  if(t&&!(v>0&&v<1000))return toast('Bitte einen Stundenlohn eingeben.');
+  setting('wage',from,t?Math.round(v*100):null);$('wValue').value='';toast(t?'Stundenlohn gespeichert':'Änderung entfernt');
+};
 $('cancel').onclick=()=>$('dlg').close();
 $('del').onclick=()=>{
   $('dlg').close();
