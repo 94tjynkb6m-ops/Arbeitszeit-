@@ -106,11 +106,10 @@ dialog .acts{margin-top:14px}
     <div class="mrow co"><span>+ Überstunden</span><b id="kPlus"></b></div>
     <div class="mrow cr"><span>− Minusstunden</span><b id="kMinus"></b></div>
     <div class="mrow co"><span>Ausgezahlt (über 60 Std.)</span><b id="kPaid"></b></div>
-    <div class="mrow co" id="kFixRow" hidden><span>Anpassung auf deinen Stand</span><b id="kFix"></b></div>
     <div class="mrow total co"><span>Stand Monatsende</span><b id="kEnd"></b></div>
     <details><summary>Stundenkonto anpassen</summary>
-      <div class="set"><input id="kInput" inputmode="decimal" placeholder="Stand in Stunden, z. B. 40" aria-label="Neuer Stand am Monatsende in Stunden"><button type="button" id="kSave">Speichern</button></div>
-      <p>Gilt für das Ende des angezeigten Monats und wird von da an weitergerechnet. Leer speichern entfernt die Anpassung.</p>
+      <div class="set"><input id="kInput" inputmode="decimal" placeholder="Stand in Stunden, z. B. 40" aria-label="Stand am Monatsanfang in Stunden"><button type="button" id="kSave">Speichern</button></div>
+      <p>Gilt als Stand am Anfang des angezeigten Monats. Überstunden und Minus dieses Monats werden dazugerechnet. Leer speichern entfernt die Anpassung.</p>
     </details>
   </section>
   <section class="card">
@@ -125,6 +124,8 @@ dialog .acts{margin-top:14px}
     <div class="mrow cy"><span>Urlaub<small id="pVacH"></small></span><b id="pVac"></b></div>
     <div class="mrow co"><span>Überstunden-Zuschlag 25 %<small id="pZuH"></small></span><b id="pZu"></b></div>
     <div class="mrow co"><span>Ausgezahlte Stunden über 60<small id="pOtH"></small></span><b id="pOt"></b></div>
+    <div class="mrow" id="pXRow" hidden><span>Weihnachtsgeld</span><b id="pX"></b></div>
+    <div class="mrow" id="pURow" hidden><span>Urlaubsgeld</span><b id="pU"></b></div>
     <div class="mrow total"><span>Gesamt brutto</span><b id="pAll"></b></div>
     <div class="mrow tiny"><span>Berufsbekleidung (vom Netto)</span><span>−9,71 €</span></div>
     <div class="mrow total cg"><span>Netto<small>ca. 67 % vom Brutto</small></span><b id="pNet"></b></div>
@@ -238,7 +239,7 @@ function minus(k){
   if(w===0||w===6||holidays(d.getFullYear()).has(k))return 0;
   return Math.max(0,(w===5?OT_FRIDAY:OT_WEEK)-net(k));
 }
-// Überstundenkonto: sammelt ab April 2026, Stand Ende November 2026 = 40 Std., über 60 Std. wird ausgezahlt
+// Überstundenkonto: sammelt ab April 2026, Stand Anfang November 2026 = 40 Std., über 60 Std. wird ausgezahlt
 const ACC_YEAR=2026, ACC_MONTH=3, ACC_START=0, ACC_MAX=3600;
 function account(y,m){
   if((y-ACC_YEAR)*12+m-ACC_MONTH<0)return null;
@@ -251,9 +252,10 @@ function account(y,m){
       plus+=overtime(k);cut+=minus(k);
       if(!data[k]&&d.getDay()===5&&!hol.has(k))plus+=360-OT_FRIDAY;
     }
-    const sum=end+plus-cut, set=all('stand')[ym(f.getFullYear(),f.getMonth())], known=set!=null; // selbst eingetragener Stand
-    const paid=known?0:Math.max(0,sum-ACC_MAX), rest=known?set:sum-paid, fix=known?set-sum:0;
-    r={start:end,plus,cut,paid,fix,end:rest};end=rest;
+    // Ein selbst eingetragener Stand gilt am Monatsanfang, die Stunden des Monats kommen dazu
+    const set=all('stand')[ym(f.getFullYear(),f.getMonth())], start=set??end;
+    const sum=start+plus-cut, paid=Math.max(0,sum-ACC_MAX);
+    r={start,plus,cut,paid,end:sum-paid};end=r.end;
   }
   return r;
 }
@@ -317,10 +319,13 @@ function month(){
   $('kPlus').textContent=acc?signed(acc.plus):'–';
   $('kMinus').textContent=acc?signed(acc.cut):'–';
   $('kPaid').textContent=acc?signed(acc.paid):'–';
-  $('kFixRow').hidden=!(acc&&acc.fix);
-  $('kFix').textContent=acc&&acc.fix?(acc.fix>0?'+':'')+signed(acc.fix):'';
   $('kEnd').textContent=acc?signed(acc.end):'–';
-  const gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin,OT_FACTOR-1)+line('pOt',acc?acc.paid:otMin,1);
+  let gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin,OT_FACTOR-1)+line('pOt',acc?acc.paid:otMin,1);
+  // Sonderzahlungen: Urlaubsgeld im Juni, Weihnachtsgeld im November
+  for(const [p,id,at_] of [['x','pX',10],['u','pU',5]]){
+    $(id+'Row').hidden=m!==at_;
+    if(m===at_){const g=bonus(p,y).gross;$(id).textContent=euro(g);gross+=g}
+  }
   $('pAll').textContent=euro(gross);
   $('pNet').textContent='≈ '+euro(netto(gross)-CLOTHING);
   $('rateText').textContent=euro(RATE)+' pro Stunde.';
