@@ -1647,6 +1647,9 @@ function showCompare(){
   }
   const free=days.filter(r=>r.state==='empty').map(r=>dayDate(r.k).getDate()+'.');
   if(cmpSheet&&free.length)out.push(el('p','mute',`Freitag ${free.join(' und ')} steht nicht auf der Liste und ist nicht eingetragen. Die App rechnet ihn trotzdem mit 6 Std.`));
+  // Warnung, wenn die Liste nach einem anderen Monat aussieht (viele Stunden an Wochenenden)
+  const odd=(cmpSheet||[]).filter(x=>{const d=new Date(y,m-1,x.day,12);return x.min!==null&&(d.getMonth()!==m-1||d.getDay()%6===0)}).length;
+  if(odd>2)out.splice(0,0,el('p','sum bad',`${odd} Tage mit Stunden fallen auf ein Wochenende. Ist im Kalender der richtige Monat eingestellt?`));
   if(cmpSmall)out.push(el('p','sum bad','Das Bild ist klein. Bitte jeden Wert selbst prüfen.'));
   $('cmpOut').replaceChildren(...out);
   out=[];
@@ -1726,9 +1729,8 @@ $('cmpPic').onchange=()=>{
     const times=days&&days.some(d=>d.min!==null), rowCount=days&&Object.keys(days.pay.rows).length, lines=days&&(rowCount||days.pay.brutto!==undefined||days.pay.aus!==undefined);
     if(want==='sheet'&&!times)return fail('Keine Tage erkannt. Bitte bei „1. Foto Zeiten“ die Tabelle mit den Tagen wählen.');
     if(want==='pay'&&!lines)return fail('„Gesamtbrutto“ und „Auszahlung“ nicht gefunden. Bitte Beschriftung und Wert zusammen aufnehmen.');
-    // Monat: aus dem Foto, wenn er erkennbar ist, sonst der Monat im Kalender
-    const special=days.pay.rows['0145']||days.pay.rows['0130'];
-    const key=times||special?payMonth(days):ym(shown.getFullYear(),shown.getMonth());
+    // Es gilt immer der Monat, der im Kalender eingestellt ist
+    const key=ym(shown.getFullYear(),shown.getMonth());
     loadCmp(key);
     if(times){cmpSheet=[...days];smallSheet=img.width<1200}
     if(lines){cmpAus=0;cmpPay=days.pay;smallPay=!!rowCount&&img.width<1200}
