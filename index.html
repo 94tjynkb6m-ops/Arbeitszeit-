@@ -63,6 +63,7 @@ button:disabled{opacity:.45}
 .set{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .set input{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:4px 8px;-webkit-appearance:none;appearance:none;font-size:16px}
 .set button{min-height:40px;padding:4px 10px}
+.set.mini{font-size:13px;color:var(--mute)}.set.mini input{flex:0 0 90px;min-height:34px}
 details{font-size:13px;color:var(--mute)}summary{min-height:32px;cursor:pointer}
 @media (prefers-color-scheme:dark){.cd{color:#e0701a}.co{color:#ffa630}.cy{color:#ffd43b}}
 .week{margin:10px 2px 6px}
@@ -83,6 +84,19 @@ dialog .acts{margin-top:14px}
 #party{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 45%,#2a2140ee,#05060af5);touch-action:none}
 #party canvas{width:100%;height:100%;display:block}
 .tap{cursor:pointer}
+.srow{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:8px;align-items:center;margin:4px 0!important}
+.srow input{min-height:40px!important;font-size:16px}.srow em{font-size:12px;color:var(--bad)}.srow.warn input{border-color:var(--bad)!important}
+#sOk{background:var(--go);color:var(--on-go);border:0}
+.srow em:empty{display:none}
+dialog .confirm{display:flex;gap:10px;align-items:center;color:var(--ink)}
+dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-appearance:auto;appearance:auto}
+#sheet{max-height:88vh;overflow:auto}
+.two{display:flex;align-items:stretch;text-align:right;white-space:nowrap}
+.two .dec{border-left:2px solid var(--line);margin-left:8px;min-width:4.4em}
+.hms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hms small{display:block;text-align:center;font-size:12px;color:var(--mute)}
+.hms input{text-align:center;font-size:18px}
+#pNet,#jNet,#xNet,#uNet{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -94,6 +108,7 @@ dialog .acts{margin-top:14px}
     <div class="cal" id="cal"></div>
     <div class="legend"><span><i class="g8"></i>8 Std.</span><span><i class="g6"></i>Fr 6 Std.</span><span><i class="hol"></i>Feiertag</span><span><i class="neg"></i>Minus</span><span><i class="url"></i>Urlaub</span><span><i class="ot"></i>Überstunden</span></div>
   </section>
+  <button type="button" id="scan">📷 Stundenliste einlesen</button>
   <section class="card">
     <h2>Stunden</h2>
     <div class="mrow cg"><span>Arbeitsstunden<small>Fr 6 Std., davon 2 Überstunden</small></span><b id="mSoll"></b></div>
@@ -101,6 +116,7 @@ dialog .acts{margin-top:14px}
     <div class="mrow cd"><span>Feiertagsstunden</span><b id="mHol"></b></div>
     <div class="mrow co"><span>Überstunden</span><b id="mOt"></b></div>
     <div class="mrow cr"><span>Minusstunden</span><b id="mMin"></b></div>
+    <div class="mrow tiny"><span>Stunden-Saldo (Über − Minus)</span><b id="mSal"></b></div>
     <div class="mrow total cg"><span>Insgesamt<small>nichts doppelt gezählt</small></span><b id="mAll"></b></div>
   </section>
   <section class="card">
@@ -131,7 +147,12 @@ dialog .acts{margin-top:14px}
     <div class="mrow" id="pURow" hidden><span>Urlaubsgeld</span><b id="pU"></b></div>
     <div class="mrow total"><span>Gesamt brutto</span><b id="pAll"></b></div>
     <div class="mrow tiny"><span>Berufsbekleidung (vom Netto)</span><span>−9,71 €</span></div>
-    <div class="mrow total cg"><span>Netto<small>ca. 67 % vom Brutto</small></span><b id="pNet"></b></div>
+    <div class="mrow total cg"><span>Netto<small id="pNetInfo"></small></span><b id="pNet"></b></div>
+    <details><summary>Netto anpassen</summary>
+      <div class="set"><input id="nNet" inputmode="decimal" placeholder="Netto laut Abrechnung €" aria-label="Ausgezahltes Netto in Euro"></div>
+      <div class="set"><input id="nGross" inputmode="decimal" aria-label="Brutto laut Abrechnung in Euro"><button type="button" id="nSave">Speichern</button></div>
+      <p>Oben das ausgezahlte Netto, darunter das Brutto laut Abrechnung (leer = Brutto der App). Der Prozentsatz gilt ab dem angezeigten Monat, bis du einen neuen speicherst. Netto leer speichern entfernt ihn.</p>
+    </details>
     <div class="mute"><span id="rateText"></span> Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz.</div>
   </section>
   <section class="card">
@@ -140,24 +161,28 @@ dialog .acts{margin-top:14px}
     <div class="mrow"><span>Weihnachtsgeld</span><b id="jX"></b></div>
     <div class="mrow"><span>Urlaubsgeld</span><b id="jU"></b></div>
     <div class="mrow total"><span>Jahres-Brutto</span><b id="jAll"></b></div>
-    <div class="mrow total cg"><span>Jahres-Netto<small>ca. 67 %, abzüglich 12 × 9,71 € Kleidung</small></span><b id="jNet"></b></div>
+    <div class="mrow total cg"><span>Jahres-Netto<small id="jNetInfo"></small></span><b id="jNet"></b></div>
     <div class="mute">Januar bis Dezember. Tage ohne Eintrag zählen wie geplant.</div>
   </section>
   <section class="card">
     <h2 id="xTitle">Weihnachtsgeld</h2>
     <div class="set"><span>Stunden</span><input id="xHours" inputmode="decimal" aria-label="Weihnachtsgeld Stunden"></div>
+    <div class="set"><span>Lohn €</span><input id="xRate" inputmode="decimal" aria-label="Stundenlohn nur für das Weihnachtsgeld"></div>
+    <div class="mute">Eigener Lohn gilt nur für das Weihnachtsgeld in diesem November. Leer = normaler Stundenlohn.</div>
     <div class="set"><span>Anteil</span><button type="button" id="xDown">−5 %</button><b id="xPct"></b><button type="button" id="xUp">+5 %</button></div>
     <div class="mrow"><span>Voller Betrag<small id="xInfo"></small></span><b id="xFull"></b></div>
     <div class="mrow total"><span>Du bekommst brutto</span><b id="xGross"></b></div>
-    <div class="mrow total cg"><span>Netto<small>ca. 67 %</small></span><b id="xNet"></b></div>
+    <div class="mrow total cg"><span>Netto<small id="xNetInfo"></small></span><b id="xNet"></b></div>
   </section>
   <section class="card">
     <h2 id="uTitle">Urlaubsgeld</h2>
     <div class="set"><span>Stunden</span><input id="uHours" inputmode="decimal" aria-label="Urlaubsgeld Stunden"></div>
+    <div class="set mini"><span>Lohn € nur Urlaubsgeld</span><input id="uRate" inputmode="decimal" aria-label="Stundenlohn nur für das Urlaubsgeld"></div>
     <div class="mrow"><span>Berechnung</span><small id="uInfo"></small></div>
     <div class="mrow total"><span>Du bekommst brutto</span><b id="uGross"></b></div>
-    <div class="mrow total cg"><span>Netto<small>ca. 67 %</small></span><b id="uNet"></b></div>
+    <div class="mrow total cg"><span>Netto<small id="uNetInfo"></small></span><b id="uNet"></b></div>
   </section>
+  <input type="file" id="pic" accept="image/*" hidden>
   <div class="acts">
     <button id="csv">CSV sichern</button>
     <button id="import">CSV importieren</button>
@@ -175,7 +200,9 @@ dialog .acts{margin-top:14px}
   <form id="form">
     <h2 id="dlgTitle">Nachtragen</h2>
     <label for="date">Datum</label><input type="date" id="date" required>
-    <label for="end">Feierabend (Start 06:00)</label><input type="time" id="end" required>
+    <label for="end">Feierabend (Start 06:00)</label><input type="time" id="end">
+    <label>Oder gearbeitete Zeit (ohne Pausen)</label>
+    <div class="hms"><span><input id="tH" inputmode="numeric" aria-label="Stunden"><small>Std.</small></span><span><input id="tM" inputmode="numeric" aria-label="Minuten"><small>Min.</small></span><span><input id="tS" inputmode="numeric" aria-label="Sekunden"><small>Sek.</small></span></div>
     <p class="mute" id="preview" role="status"></p>
     <label for="until">Urlaub bis (einschließlich)</label><input type="date" id="until">
     <button type="button" id="free" style="width:100%;margin-top:10px" class="url">Urlaub eintragen</button>
@@ -183,6 +210,15 @@ dialog .acts{margin-top:14px}
   </form>
 </dialog>
 <div id="party" role="dialog" aria-label="Tanzende Figur mit Affe, Katze und Geldscheinen, zum Schließen antippen" hidden><canvas aria-hidden="true"></canvas></div>
+<dialog id="sheet">
+  <h2>Liste prüfen</h2>
+  <label for="sMonth2">Monat der Liste</label><input type="month" id="sMonth2">
+  <p class="mute">Bitte Monat und Werte mit deiner Liste vergleichen. Vergangene Werktage ohne Eintrag werden mit 0 Stunden übernommen.</p>
+  <div id="sRows"></div>
+  <p id="sSum" role="status"></p>
+  <label id="sConfirm" class="confirm"><input type="checkbox" id="sChecked"> <span>Ich habe die roten Tage mit der Liste verglichen</span></label>
+  <div class="acts"><button type="button" id="sCancel">Abbrechen</button><button type="button" id="sOk">Übernehmen</button></div>
+</dialog>
 <div id="toast" role="status" hidden><span id="msg"></span><button id="undo">Rückgängig</button></div>
 <script>
 const START=360, BREAKS=[[570,585],[750,780]], KEY='arbeitszeit_app_v1';
@@ -192,10 +228,12 @@ const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const hhmm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const mins=s=>{const m=/^(\d\d):(\d\d)$/.exec(s||'');return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:null};
 const calc=end=>{const gross=Math.max(0,end-START);const brk=BREAKS.reduce((s,[a,b])=>s+Math.max(0,Math.min(end,b)-a),0);return{brk,net:gross-brk}};
-const dur=m=>`${Math.floor(m/60)}:${pad(m%60)}`;
+const dur=m=>{const t=Math.round(m*60), sec=t%60;return`${Math.floor(t/3600)}:${pad(Math.floor(t%3600/60))}`+(sec?`:${pad(sec)}`:'')};
 const dayDate=k=>new Date(k+'T12:00');
-const valid=v=>v==='frei'||mins(v)!==null;
-const net=k=>data[k]==='frei'?0:calc(mins(data[k])).net;
+const listed=v=>/^h\d+(\.\d+)?$/.test(v||'');
+const exact=dec=>Math.round(dec*6000)/100; // Dezimalstunden -> Minuten, sekundengenau
+const valid=v=>v==='frei'||listed(v)||mins(v)!==null;
+const net=k=>data[k]==='frei'?0:listed(data[k])?+data[k].slice(1):calc(mins(data[k])).net;
 // Gesetzliche Feiertage in NRW (Ostern nach Gauß)
 function holidays(y){
   const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-Math.floor(b/4)-Math.floor((8*b+13)/25)+15)%30,l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;
@@ -210,7 +248,7 @@ function soll(k){
 // Einstellungen: jede Änderung gilt ab ihrem Monat, bis eine neuere beginnt
 const SKEY='arbeitszeit_settings_v1';
 const DEFAULTS={wage:{'0000-01':2060,'2026-11':2118},stand:{'2026-11':2400},
-  xh:{'0000-01':156},xp:{'0000-01':40},uh:{'0000-01':117}};
+  xh:{'0000-01':156},xp:{'0000-01':40},uh:{'0000-01':117},xr:{},ur:{},pct:{'0000-01':0.67}};
 let saved={};try{saved=JSON.parse(localStorage.getItem(SKEY))||{}}catch{}
 const all=name=>({...DEFAULTS[name],...saved[name]});
 const ym=(y,m)=>`${y}-${pad(m+1)}`;
@@ -222,10 +260,11 @@ function setting(name,key,value){
   render();
 }
 const number=t=>{const v=Number(String(t).trim().replace(',','.'));return String(t).trim()!==''&&Number.isFinite(v)?v:null};
-const CLOTHING=971, netto=c=>Math.round(c*0.67);
+const CLOTHING=971, ratio=key=>at('pct',key), netto=(c,key)=>Math.round(c*ratio(key));
+const percent=key=>(ratio(key)*100).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
 // Weihnachtsgeld rechnet mit dem Lohn im November, Urlaubsgeld mit dem im Juni
 function bonus(p,y){
-  const key=ym(y,p==='x'?10:5), hours=at(p+'h',key), pct=p==='x'?at('xp',key):100, rate=at('wage',key);
+  const key=ym(y,p==='x'?10:5), hours=at(p+'h',key), pct=p==='x'?at('xp',key):100, rate=all(p+'r')[key]??at('wage',key);
   const full=Math.round(hours*rate);
   return{key,hours,pct,rate,full,gross:Math.round(full*pct/100)};
 }
@@ -315,6 +354,9 @@ function month(){
   $('yVac').textContent=days(Object.keys(data).filter(k=>{const w=dayDate(k).getDay();return data[k]==='frei'&&k.startsWith(y+'-')&&w>0&&w<6&&!hol.has(k)}).length);
   $('mOt').textContent=dur(otMin)+' Std.';
   $('mMin').textContent=(negMin?'−':'')+dur(negMin)+' Std.';
+  const bal=Math.round((otMin-negMin)*60)/60;
+  $('mSal').textContent=(bal>0?'+':bal<0?'−':'')+dur(Math.abs(bal))+' Std.';
+  $('mSal').className=bal<0?'cr':bal>0?'co':'';
   $('payTitle').textContent='Gehalt '+$('mName').textContent;
   const RATE=at('wage',ym(y,m));
   const line=(id,min,factor)=>{const c=Math.round(min*RATE*factor/60);$(id).textContent=euro(c);$(id+'H').textContent=dur(min)+' Std.';return c};
@@ -324,6 +366,13 @@ function month(){
   $('kMinus').textContent=acc?signed(acc.cut):'–';
   $('kPaid').textContent=acc?signed(acc.paid):'–';
   $('kEnd').textContent=acc?signed(acc.end):'–';
+  for(const id of ['mSoll','mVacH','mHol','mOt','mMin','mSal','mAll','kStart','kPlus','kMinus','kPaid','kEnd']){
+    const t=/^([+−-]?)(\d+):(\d\d)(?::(\d\d))? Std\.$/.exec($(id).textContent);
+    if(!t)continue;
+    const dec=+t[2]+t[3]/60+(+t[4]||0)/3600;
+    $(id).classList.add('two');
+    $(id).innerHTML=`<span>${$(id).textContent}</span><span class="dec">${t[1]}${dec.toFixed(2).replace('.',',')}</span>`;
+  }
   let gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin,OT_FACTOR-1)+line('pOt',acc?acc.paid:otMin,1);
   // Sonderzahlungen: Urlaubsgeld im Juni, Weihnachtsgeld im November
   for(const [p,id,at_] of [['x','pX',10],['u','pU',5]]){
@@ -331,22 +380,37 @@ function month(){
     if(m===at_){const g=bonus(p,y).gross;$(id).textContent=euro(g);gross+=g}
   }
   $('pAll').textContent=euro(gross);
-  $('pNet').textContent='≈ '+euro(netto(gross)-CLOTHING);
+  const nKey=ym(y,m);
+  $('pNet').textContent='≈ '+euro(netto(gross,nKey)-CLOTHING);
+  $('pNetInfo').textContent=percent(nKey)+' vom Brutto, minus Kleidung';
+  $('nGross').placeholder='Brutto: '+(gross/100).toFixed(2).replace('.',',')+' €';
+  $('nGross').dataset.app=gross;
   $('rateText').textContent=euro(RATE)+' pro Stunde.';
-  let year=0;for(let i=0;i<12;i++)year+=monthGross(y,i);
+  const months=[...Array(12).keys()].map(i=>monthGross(y,i)), year=months.reduce((a,b)=>a+b,0);
   $('jTitle').textContent='Jahr '+y;
   const x=bonus('x',y), u=bonus('u',y), total=year+x.gross+u.gross;
   $('jPay').textContent=euro(year);$('jX').textContent=euro(x.gross);$('jU').textContent=euro(u.gross);
   $('jAll').textContent=euro(total);
-  $('jNet').textContent='≈ '+euro(netto(total)-12*CLOTHING);
+  // Netto je Monat mit dem dort gültigen Prozentsatz, Sonderzahlungen im Juni und November
+  const net12=months.reduce((sum,g,i)=>sum+netto(g+(i===5?u.gross:0)+(i===10?x.gross:0),ym(y,i))-CLOTHING,0);
+  $('jNet').textContent='≈ '+euro(net12);
+  $('jNetInfo').textContent=(total?(Math.round((net12+12*CLOTHING)/total*10000)/100).toLocaleString('de-DE'):'0')+' % im Schnitt, abzüglich 12 × 9,71 € Kleidung';
   for(const [p,b,title] of [['x',x,'Weihnachtsgeld'],['u',u,'Urlaubsgeld']]){
     $(p+'Title').textContent=`${title} ${y}`;
     if(document.activeElement!==$(p+'Hours'))$(p+'Hours').value=String(b.hours).replace('.',',');
     $(p+'Info').textContent=`${String(b.hours).replace('.',',')} Std. × ${euro(b.rate)}`;
     if(p==='x'){$('xPct').textContent=b.pct+' %';$('xFull').textContent=euro(b.full)}
     $(p+'Gross').textContent=euro(b.gross);
-    $(p+'Net').textContent='≈ '+euro(netto(b.gross));
+    const pKey=ym(y,p==='x'?10:5);
+    $(p+'Net').textContent='≈ '+euro(netto(b.gross,pKey));
+    $(p+'NetInfo').textContent='ca. '+percent(pKey);
   }
+  const own=all('xr')[x.key], money=c=>(c/100).toFixed(2).replace('.',',');
+  if(document.activeElement!==$('xRate'))$('xRate').value=own!=null?money(own):'';
+  $('xRate').placeholder=money(at('wage',x.key));
+  const ownU=all('ur')[u.key];
+  if(document.activeElement!==$('uRate'))$('uRate').value=ownU!=null?money(ownU):'';
+  $('uRate').placeholder=money(at('wage',u.key));
   const w=all('wage');
   $('wSum').textContent=`Stundenlohn ändern (${$('mName').textContent}: ${euro(RATE)})`;
   $('wList').innerHTML=Object.keys(w).filter(k=>w[k]!==null).sort().map(k=>`<div>${k==='0000-01'?'Am Anfang':'ab '+k.slice(5)+'/'+k.slice(0,4)}: ${euro(w[k])}</div>`).join('');
@@ -376,25 +440,37 @@ function render(){
   month();
   $('csv').disabled=$('clear').disabled=!Object.keys(data).length;
 }
-let editing=null;
+let editing=null, exactMode=false; // true: Std./Min./Sek. gelten statt Feierabend
+function fill(min){const t=min===null?null:Math.round(min*60);$('tH').value=t===null?'':Math.floor(t/3600);$('tM').value=t===null?'':pad(Math.floor(t%3600/60));$('tS').value=t===null?'':pad(t%60)}
+// Minuten aus den drei Feldern; null = leer oder ungültig
+function typed(){
+  const v=['tH','tM','tS'].map(id=>$(id).value.trim());
+  if(!v.join('')||v.some(x=>x&&!/^\d{1,2}$/.test(x)))return null;
+  const[h,m,sec]=v.map(Number);
+  return h<=24&&m<60&&sec<60?h*60+m+sec/60:null;
+}
 function preview(){
-  const end=mins($('end').value), k=$('date').value;
-  if(end===null){$('preview').textContent='';return}
+  const end=mins($('end').value), k=$('date').value, t=typed(), old=data[k];
+  const replaces=old!==undefined&&k!==editing?`. Ersetzt den Eintrag ${old==='frei'?'Urlaub':listed(old)?dur(net(k))+' Std.':'bis '+old}.`:'';
   if(k>iso(new Date())){$('preview').textContent='Für kommende Tage ist nur „Urlaub“ möglich.';return}
-  if(end<=START){$('preview').textContent='Der Feierabend muss nach 06:00 liegen.';return}
-  const c=calc(end), old=data[k];
-  $('preview').textContent=`Netto ${dur(c.net)} Std. (${c.brk} Min. Pause)`+(old&&k!==editing?`. Ersetzt den Eintrag ${old==='frei'?'Urlaub':'bis '+old}.`:'');
+  if(exactMode){$('preview').textContent=t===null?'Bitte Std., Min. (0–59) und Sek. (0–59) eingeben.':`Gearbeitet ${dur(t)} Std. (${(t/60).toFixed(2).replace('.',',')})`+replaces;return}
+  if(end===null){$('preview').textContent='';fill(null);return}
+  if(end<=START){$('preview').textContent='Der Feierabend muss nach 06:00 liegen.';fill(null);return}
+  const c=calc(end);fill(c.net);
+  $('preview').textContent=`Netto ${dur(c.net)} Std. (${c.brk} Min. Pause)`+replaces;
 }
 function openDialog(k){
   editing=k;const n=new Date();const has=!!(k&&data[k]!==undefined);
   $('dlgTitle').textContent=has?'Eintrag ändern':'Eintragen';
   $('date').value=k||iso(n);$('date').disabled=!!k;
-  $('end').value=has?(data[k]==='frei'?'':data[k]):!k?hhmm(n):k>iso(n)?'':dayDate(k).getDay()===5?'12:15':'14:45';
+  $('end').value=has?(data[k]==='frei'||listed(data[k])?'':data[k]):!k?hhmm(n):k>iso(n)?'':dayDate(k).getDay()===5?'12:15':'14:45';
   $('until').value=$('until').min=$('date').value;
+  exactMode=has&&listed(data[k]);fill(exactMode?net(k):null);
   $('del').hidden=!has;preview();$('dlg').showModal();
 }
 $('cal').onclick=e=>{const b=e.target.closest('[data-d]');if(b)openDialog(b.dataset.d)};
-$('end').oninput=preview;
+$('end').oninput=()=>{exactMode=false;preview()};
+for(const id of ['tH','tM','tS'])$(id).oninput=()=>{exactMode=true;$('end').value='';preview()};
 $('date').oninput=()=>{const k=$('date').value;$('until').min=k;if($('until').value<k)$('until').value=k;preview()};
 // Alle Tage von–bis (höchstens ein Jahr)
 function range(from,to){const out=[];for(let d=dayDate(from);iso(d)<=to&&out.length<366;d.setDate(d.getDate()+1))out.push(iso(d));return out}
@@ -418,6 +494,22 @@ for(const p of ['x','u']){
   const step=d=>setting(p+'p',key(),Math.min(200,Math.max(0,bonus(p,shown.getFullYear()).pct+d)));
   if(p==='x'){$('xDown').onclick=()=>step(-5);$('xUp').onclick=()=>step(5)}
 }
+for(const p of ['x','u'])$(p+'Rate').onchange=()=>{
+  const t=$(p+'Rate').value.trim(), v=number(t), key=bonus(p,shown.getFullYear()).key;
+  if(t&&!(v>0&&v<1000)){render();return toast('Bitte einen Stundenlohn eingeben.')}
+  setting(p+'r',key,t?Math.round(v*100):null);
+};
+$('nSave').onclick=()=>{
+  const t=$('nNet').value.trim(), key=ym(shown.getFullYear(),shown.getMonth());
+  const money=v=>number(v.replace(/[€\s]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'')); // 2.438,50 → 2438.50
+  if(!t){setting('pct',key,null);return toast('Eigener Prozentsatz für diesen Monat entfernt')}
+  const net=money(t), g=$('nGross').value.trim(), gross=g?money(g):$('nGross').dataset.app/100;
+  // Netto ist die Auszahlung nach Abzug der Berufsbekleidung
+  const share=(net+CLOTHING/100)/gross;
+  if(!(net>0&&gross>0&&share>.3&&share<=1))return toast('Bitte Netto und Brutto prüfen.');
+  $('nNet').value=$('nGross').value='';
+  setting('pct',key,share);toast(`Netto entspricht ${percent(key)} vom Brutto`);
+};
 $('kSave').onclick=()=>{
   const t=$('kInput').value.trim(), v=number(t), key=ym(shown.getFullYear(),shown.getMonth());
   if(t&&(v===null||Math.abs(v)>1000))return toast('Bitte eine Stundenzahl eingeben.');
@@ -443,8 +535,8 @@ $('del').onclick=()=>{
 };
 $('form').onsubmit=e=>{
   e.preventDefault();
-  const k=$('date').value, v=$('end').value;
-  if(!k||k>iso(new Date())||!(mins(v)>START)){preview();return}
+  const k=$('date').value, t=typed(), v=exactMode?(t===null?null:'h'+Math.round(t*100)/100):$('end').value;
+  if(!k||k>iso(new Date())||v===null||(!exactMode&&!(mins(v)>START))){preview();return}
   $('dlg').close();save(k,v,`Gespeichert: ${nice(k)}`);
 };
 let armed;
@@ -458,7 +550,7 @@ $('clear').onclick=()=>{
 };
 $('csv').onclick=async()=>{
   const rows=[['Datum','Start','Ende','Pause (Min.)','Netto (Std:Min)','Netto (Dezimal)']];
-  for(const k of Object.keys(data).sort()){if(data[k]==='frei'){rows.push([nice(k),'','frei',0,'0:00','0,00']);continue}const c=calc(mins(data[k]));rows.push([nice(k),'06:00',data[k],c.brk,dur(c.net),(c.net/60).toFixed(2).replace('.',',')])}
+  for(const k of Object.keys(data).sort()){if(data[k]==='frei'){rows.push([nice(k),'','frei',0,'0:00','0,00']);continue}if(listed(data[k])){const m=net(k);rows.push([nice(k),'','Liste',0,dur(m),(m/60).toFixed(2).replace('.',',')]);continue}const c=calc(mins(data[k]));rows.push([nice(k),'06:00',data[k],c.brk,dur(c.net),(c.net/60).toFixed(2).replace('.',',')])}
   const file=new File(['\uFEFF'+rows.map(r=>r.map(v=>`"${v}"`).join(';')).join('\r\n')],`arbeitszeiten_${iso(new Date())}.csv`,{type:'text/csv'});
   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch{}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
@@ -469,7 +561,9 @@ function parseCsv(text){
   for(const line of text.split(/\r?\n/)){
     const c=line.split(';').map(v=>v.replace(/^"|"$/g,''));
     const d=/(\d\d)\.(\d\d)\.(\d{4})/.exec(c[0]||'');
-    if(d&&(c[2]==='frei'||mins(c[2])>START))out[`${d[3]}-${d[2]}-${d[1]}`]=c[2];
+    const n=c[2]==='Liste'?/^(\d+):(\d\d)(?::(\d\d))?$/.exec(c[4]||''):null;
+    if(d&&n)out[`${d[3]}-${d[2]}-${d[1]}`]='h'+Math.round((+n[1]*60+ +n[2]+(+n[3]||0)/60)*100)/100;
+    else if(d&&(c[2]==='frei'||mins(c[2])>START))out[`${d[3]}-${d[2]}-${d[1]}`]=c[2];
   }
   return out;
 }
@@ -715,6 +809,174 @@ $('party').onclick=closeParty;
 for(const id of ['mSoll','mVacH','mHol','mOt','mMin','mAll','pAll','pNet','jAll','jNet']){
   const row=$(id).closest('.mrow');row.classList.add('tap');row.onclick=party;
 }
+// Stundenliste (Monatsraster 1–16 / 17–31) direkt auf dem Gerät aus einem Bild lesen
+const hm=t=>{t=String(t).trim();const m=/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/.exec(t);if(m)return+m[1]*60+ +m[2]+(+m[3]||0)/60;const d=/^(\d{1,2}),(\d{1,2})$/.exec(t);return d?exact(+`${d[1]}.${d[2]}`):null};
+function readSheet(img,wide=3600){
+  const scale=Math.min(4,Math.max(1,wide/img.width)), W=Math.round(img.width*scale), H=Math.round(img.height*scale);
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const g=cv.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,0,0,W,H);
+  const px=g.getImageData(0,0,W,H).data, lum=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++)lum[i]=(px[i*4]*3+px[i*4+1]*6+px[i*4+2])/10;
+  const LINE=215, INK=160;
+  const group=a=>{const out=[];for(const v of a){const l=out[out.length-1];if(l&&v-l[l.length-1]<=2)l.push(v);else out.push([v])}return out.map(l=>({a:l[0],b:l[l.length-1],m:(l[0]+l[l.length-1])/2}))};
+  // waagerechte Linien: lange durchgehende Strecken
+  const rows=[];
+  for(let y=0;y<H;y++){let run=0,best=0;for(let x=0;x<W;x++){if(lum[y*W+x]<LINE){if(++run>best)best=run}else run=0}if(best>W*.5)rows.push(y)}
+  const hl=group(rows);let table=null;
+  for(let i=0;i+2<hl.length;i++){
+    const[a,b,c]=[hl[i],hl[i+1],hl[i+2]], h1=b.m-a.m, h2=c.m-b.m;
+    if(h1<20||Math.abs(h1-h2)>h1*.2)continue;
+    const cols=[];
+    for(let x=0;x<W;x++){let n=0;for(let y=a.b+1;y<c.a;y++)if(lum[y*W+x]<LINE||(x+1<W&&lum[y*W+x+1]<LINE))n++;if(n>(c.a-a.b)*.93)cols.push(x)}
+    const vl=group(cols).filter(v=>v.b-v.a<14);
+    if(vl.length>=17){table={h:[a,b,c],v:vl.slice(0,17)};break}
+  }
+  if(!table)return null;
+  // zusammenhängende schwarze Flecken in einem Bereich
+  function blobs(x0,y0,x1,y1){
+    const w=x1-x0, h=y1-y0, seen=new Uint8Array(w*h), out=[];
+    for(let s=0;s<w*h;s++){
+      if(seen[s]||lum[(y0+(s/w|0))*W+x0+s%w]>=INK)continue;
+      const stack=[s], pts=[];seen[s]=1;
+      while(stack.length){const p=stack.pop(), x=p%w, y=p/w|0;pts.push([x+x0,y+y0]);
+        for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const X=x+dx,Y=y+dy,q=Y*w+X;if(X>=0&&Y>=0&&X<w&&Y<h&&!seen[q]&&lum[(y0+Y)*W+x0+X]<INK){seen[q]=1;stack.push(q)}}}
+      if(pts.length>6)out.push(box(pts));
+    }
+    out.sort((a,b)=>a.x0-b.x0);
+    // Teile derselben Ziffer (übereinander) wieder zusammensetzen
+    const joined=[];
+    for(const b of out){
+      const l=joined[joined.length-1], over=l?Math.min(l.x1,b.x1)-Math.max(l.x0,b.x0):0;
+      if(l&&over>Math.min(l.w,b.w)*.6)Object.assign(l,box([[l.x0,l.y0],[l.x1-1,l.y1-1],[b.x0,b.y0],[b.x1-1,b.y1-1]]));else joined.push(b);
+    }
+    return joined;
+  }
+  function box(pts){let x0=1e9,y0=1e9,x1=0,y1=0;for(const[x,y]of pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}return{x0,y0,x1:x1+1,y1:y1+1,w:x1+1-x0,h:y1+1-y0}}
+  // Vergleich mit Mustern, die in Arial/Helvetica gezeichnet werden
+  const N=[14,20];
+  function sample(src,x,y,w,h){const c=document.createElement('canvas');c.width=N[0];c.height=N[1];const q=c.getContext('2d',{willReadFrequently:true});q.fillStyle='#fff';q.fillRect(0,0,...N);q.drawImage(src,x,y,w,h,0,0,...N);const d=q.getImageData(0,0,...N).data, v=[];for(let i=0;i<d.length;i+=4)v.push(d[i]/255);return v}
+  function templates(words){
+    const out=[];
+    for(const font of ['Arial, "Liberation Sans", sans-serif','Helvetica, "Liberation Sans", sans-serif'])for(const t of words){
+      const c=document.createElement('canvas');c.width=400;c.height=160;const q=c.getContext('2d',{willReadFrequently:true});
+      q.fillStyle='#fff';q.fillRect(0,0,400,160);q.fillStyle='#000';q.font='100px '+font;q.fillText(t,20,120);
+      const d=q.getImageData(0,0,400,160).data, pts=[];for(let i=0;i<400*160;i++)if(d[i*4]<128)pts.push([i%400,i/400|0]);
+      const b=box(pts);out.push({t,ratio:b.w/b.h,v:sample(c,b.x0,b.y0,b.w,b.h)});
+    }
+    return out;
+  }
+  const digits=templates([...'0123456789']), letters=templates([...'FEITUKRAS']);
+  function best(b,list){
+    const v=sample(cv,b.x0,b.y0,b.w,b.h);let win=null,score=1e9;
+    for(const t of list){let s=0;for(let i=0;i<v.length;i++)s+=(v[i]-t.v[i])**2;s=s/v.length+Math.abs(Math.log(b.w/b.h/t.ratio))*.12;if(s<score){score=s;win=t.t}}
+    return{t:win,score};
+  }
+  const days=[];
+  for(let day=1;day<=31;day++){
+    const r=day<=16?0:1, c=day<=16?day-1:day-17;
+    const x0=table.v[c].b+3, x1=table.v[c+1].a-2, y0=table.h[r].b+3, y1=table.h[r+1].a-2, mid=Math.round(y0+(y1-y0)*.5);
+    const out={day,min:null,code:'',unsure:false};
+    const top=blobs(x0,y0,x1,mid);
+    if(top.length){
+      const big=Math.max(...top.map(b=>b.h));let text='';
+      for(const b of top){
+        if(b.h<big*.55){if(b.y0>y0+big*.4)text+=',';continue}
+        // zusammengeklebte Ziffern trennen
+        const n=Math.max(1,Math.round(b.w/(b.h*.68)));
+        for(let i=0;i<n;i++){const part={x0:b.x0+b.w*i/n,y0:b.y0,w:b.w/n,h:b.h};const m=best(part,digits);if(m.score>.2)out.unsure=true;text+=m.t}
+      }
+      const m=/^(\d{1,2}),?(\d\d)$/.exec(text);
+      if(m&&+m[1]<=24)out.min=exact(+m[1]+ +m[2]/100);else out.unsure=true;
+    }
+    const low=blobs(x0,mid,Math.round(x0+(x1-x0)*.75),y1).filter(b=>b.h>(y1-y0)*.15&&b.h<(y1-y0)*.45);
+    // die großen grauen Tageszahlen sind heller als INK und werden so übergangen
+    if(low.length){const word=low.map(b=>best(b,letters).t).join('');out.code=['FEI','TU'].includes(word)?word:'?'}
+    days.push(out);
+  }
+  return days;
+}
+// Monat raten: FEI muss auf einen Feiertag mit passender Stundenzahl fallen
+function guessMonth(days){
+  const fei=days.filter(d=>d.code==='FEI'), ok=d=>{
+    const y=d.getFullYear(), m=d.getMonth(), hol=holidays(y);
+    return fei.every(f=>{const x=new Date(y,m,f.day,12), w=x.getDay();return x.getMonth()===m&&w>0&&w<6&&hol.has(iso(x))&&(f.min===null||f.min===(w===5?360:480))});
+  };
+  if(!fei.length||ok(shown))return ym(shown.getFullYear(),shown.getMonth());
+  const d=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
+  for(let i=0;i<14;i++,d.setMonth(d.getMonth()-1))if(ok(d))return ym(d.getFullYear(),d.getMonth());
+  return ym(shown.getFullYear(),shown.getMonth());
+}
+function showSheet(days){
+  $('sRows').innerHTML=days.map(d=>{
+    const v=d.code==='FEI'?'Feiertag':d.code==='TU'?'Urlaub':d.min===null?'':dur(d.min);
+    const read=d.code==='?'?'unbekanntes Kürzel':d.unsure?'unsicher gelesen':'';
+    const empty=d.min===null&&!d.code&&!d.unsure;
+    return `<label class="srow"><span></span><input data-day="${d.day}" data-read="${read}" data-empty="${empty?1:''}" data-code="${d.code}" value="${v}" placeholder="–"><em></em></label>`;
+  }).join('');
+  $('sMonth2').value=guessMonth(days);$('sChecked').checked=false;
+  sheetInfo();$('sheet').showModal();$('sheet').scrollTop=0;
+}
+function sheetInfo(){
+  const[y,m]=($('sMonth2').value||'').split('-').map(Number), today=iso(new Date());
+  let sum=0,bad=0,warns=0;
+  for(const input of $('sRows').querySelectorAll('input')){
+    const day=+input.dataset.day, d=new Date(y,m-1,day,12), inMonth=d.getMonth()===m-1, row=input.closest('label'), note=input.nextElementSibling;
+    row.hidden=!inMonth;row.classList.remove('warn');note.textContent='';
+    if(!inMonth)continue;
+    input.previousElementSibling.textContent=d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+    const k=iso(d), w=d.getDay(), hol=holidays(y).has(k), workday=w>0&&w<6&&!hol;
+    // 2: vergangene Werktage ohne Eintrag zählen als 0 Stunden
+    if(input.dataset.empty)input.value=workday&&k<today?(data[k]==='frei'?'Urlaub':'0:00'):'';
+    const t=input.value.trim(), v=hm(t);
+    let warn=input.dataset.read;
+    if(t&&v===null&&!/^(urlaub|feiertag)$/i.test(t)){bad++;warn='unklar: 8:15, Urlaub oder Feiertag'}
+    else if(v!==null){sum+=v;if(v>600)warn=warn||'über 10 Std.'}
+    if(/^feiertag$/i.test(t)&&!hol)warn=warn||'kein Feiertag in NRW';
+    if(input.dataset.empty&&v===0)warn=warn||'ohne Eintrag';
+    if(warn){warns++;row.classList.add('warn');note.textContent=warn}
+  }
+  $('sSum').textContent=`Gearbeitet: ${dur(sum)} Std. (${(sum/60).toFixed(2).replace('.',',')}) · `+(warns?`${warns} Tag(e) bitte prüfen`:'Prüfung ohne Auffälligkeiten');
+  $('sConfirm').hidden=!warns;
+  $('sOk').disabled=!!bad||!y||(warns>0&&!$('sChecked').checked);
+}
+$('scan').onclick=()=>$('pic').click();
+$('pic').onchange=()=>{
+  const f=$('pic').files[0];$('pic').value='';if(!f)return;
+  const img=new Image(), url=URL.createObjectURL(f);
+  img.onload=()=>{
+    let days=null;
+    try{
+      days=readSheet(img);
+      // zweite Lesung in anderer Größe: weicht etwas ab, wird der Tag markiert
+      const second=days&&readSheet(img,3000);
+      if(second)days.forEach((d,i)=>{if(d.min!==second[i].min||d.code!==second[i].code)d.unsure=true});
+    }catch(e){console.error(e)}
+    URL.revokeObjectURL(url);
+    if(!days||!days.some(d=>d.min!==null))return toast('Tabelle nicht erkannt. Bitte einen geraden, scharfen Screenshot der Liste wählen.');
+    showSheet(days);
+    if(img.width<1200)$('sSum').textContent+=' · Das Bild ist klein, bitte jeden Wert prüfen.';
+  };
+  img.onerror=()=>toast('Bild konnte nicht geöffnet werden.');
+  img.src=url;
+};
+$('sRows').oninput=e=>{const t=e.target;t.dataset.read='';t.dataset.empty='';$('sChecked').checked=false;sheetInfo()};
+$('sMonth2').oninput=()=>{$('sChecked').checked=false;sheetInfo()};
+$('sChecked').onchange=sheetInfo;
+$('sCancel').onclick=()=>$('sheet').close();
+$('sOk').onclick=()=>{
+  const[y,m]=$('sMonth2').value.split('-').map(Number), changes={};
+  for(const input of $('sRows').querySelectorAll('input')){
+    const d=new Date(y,m-1,+input.dataset.day,12), t=input.value.trim(), k=iso(d);
+    if(d.getMonth()!==m-1||!t)continue;
+    if(/^urlaub$/i.test(t))changes[k]='frei';
+    else if(/^feiertag$/i.test(t))changes[k]=null;
+    else changes[k]='h'+hm(t);
+  }
+  const before=Object.fromEntries(Object.keys(changes).map(k=>[k,data[k]??null]));
+  shown=new Date(y,m-1,1,12);
+  const ok=change(changes);$('sheet').close();window.scrollTo(0,0);
+  toast(ok?'Zeiten aus der Liste übernommen':'Speichern auf diesem Gerät nicht möglich.',before);
+};
 render();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
