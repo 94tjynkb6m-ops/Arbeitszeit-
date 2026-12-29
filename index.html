@@ -142,6 +142,7 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     <div class="mrow cd"><span>Feiertage<small id="pHolH"></small></span><b id="pHol"></b></div>
     <div class="mrow cy"><span>Urlaub<small id="pVacH"></small></span><b id="pVac"></b></div>
     <div class="mrow co"><span>Überstunden-Zuschlag 25 %<small id="pZuH"></small></span><b id="pZu"></b></div>
+    <div class="mrow co" id="pSunRow" hidden><span>Sonntags-Zuschlag 75 %<small id="pSunH"></small></span><b id="pSun"></b></div>
     <div class="mrow co"><span>Ausgezahlte Stunden über 60<small id="pOtH"></small></span><b id="pOt"></b></div>
     <div class="mrow" id="pXRow" hidden><span>Weihnachtsgeld</span><b id="pX"></b></div>
     <div class="mrow" id="pURow" hidden><span>Urlaubsgeld</span><b id="pU"></b></div>
@@ -306,6 +307,13 @@ const signed=m=>(m<0?'−':'')+dur(Math.abs(m))+' Std.';
 const euro=c=>(c/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 let shown=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
 // Brutto eines Monats in Cent, gleiche Regeln wie im Gehaltsfenster
+// Gearbeitete Minuten an Sonntagen: 75 % Zuschlag anstelle der 25 % für Überstunden
+const SUNDAY=.75;
+function sunday(y,m){
+  let sum=0;
+  for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1))if(d.getDay()===0)sum+=overtime(iso(d));
+  return sum;
+}
 function monthGross(y,m){
   const hol=holidays(y);
   let target=0, holMin=0, vacMin=0, otMin=0;
@@ -317,7 +325,7 @@ function monthGross(y,m){
     else if(work&&data[k]==='frei')vacMin+=hours;
   }
   const acc=account(y,m), RATE=at('wage',ym(y,m)), c=(min,f)=>Math.round(min*RATE*f/60);
-  return c(target,1)+c(holMin,1)+c(vacMin,1)+c(otMin,OT_FACTOR-1)+c(acc?acc.paid:otMin,1);
+  return c(target,1)+c(holMin,1)+c(vacMin,1)+c(otMin-sunday(y,m),OT_FACTOR-1)+c(sunday(y,m),SUNDAY)+c(acc?acc.paid:otMin,1);
 }
 // Kalenderwoche nach ISO 8601
 function isoWeek(d){const t=new Date(d);t.setDate(t.getDate()+3-(t.getDay()+6)%7);const f=new Date(t.getFullYear(),0,4,12);return 1+Math.round(((t-f)/864e5-3+(f.getDay()+6)%7)/7)}
@@ -358,7 +366,8 @@ function month(){
   $('mSal').textContent=(bal>0?'+':bal<0?'−':'')+dur(Math.abs(bal))+' Std.';
   $('mSal').className=bal<0?'cr':bal>0?'co':'';
   $('payTitle').textContent='Gehalt '+$('mName').textContent;
-  const RATE=at('wage',ym(y,m));
+  const RATE=at('wage',ym(y,m)), sunMin=sunday(y,m);
+  $('pSunRow').hidden=!sunMin;
   const line=(id,min,factor)=>{const c=Math.round(min*RATE*factor/60);$(id).textContent=euro(c);$(id+'H').textContent=dur(min)+' Std.';return c};
   const acc=account(y,m);
   $('kStart').textContent=acc?signed(acc.start):'–';
@@ -373,7 +382,7 @@ function month(){
     $(id).classList.add('two');
     $(id).innerHTML=`<span>${$(id).textContent}</span><span class="dec">${t[1]}${dec.toFixed(2).replace('.',',')}</span>`;
   }
-  let gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin,OT_FACTOR-1)+line('pOt',acc?acc.paid:otMin,1);
+  let gross=line('pSoll',target,1)+line('pHol',holMin,1)+line('pVac',vacMin,1)+line('pZu',otMin-sunMin,OT_FACTOR-1)+(sunMin?line('pSun',sunMin,SUNDAY):0)+line('pOt',acc?acc.paid:otMin,1);
   // Sonderzahlungen: Urlaubsgeld im Juni, Weihnachtsgeld im November
   for(const [p,id,at_] of [['x','pX',10],['u','pU',5]]){
     $(id+'Row').hidden=m!==at_;
