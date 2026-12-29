@@ -248,19 +248,21 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
   </details>
   <section class="card">
     <details class="fold" id="cmpCard"><summary><h2>Abgleich Zeiten</h2></summary>
-      <p class="mute">Foto 1: die Tage mit Stunden. Es bleibt auf deinem Gerät.</p>
+      <p class="mute">Foto 1: die Tage mit Stunden. Der Abgleich bleibt je Monat auf deinem Gerät gespeichert.</p>
       <button type="button" id="cmpBtn">1. Foto Zeiten</button>
-      <div class="set" id="cmpMonthRow" hidden><span>Monat</span><input type="month" id="cmpMonth"></div>
+      <div class="set"><span>Monat</span><input type="month" id="cmpMonth"></div>
       <div id="cmpOut" aria-live="polite"></div>
+      <button type="button" id="cmpDrop" hidden>Abgleich dieses Monats löschen</button>
     </details>
   </section>
   <section class="card">
     <details class="fold" id="cmpCard2"><summary><h2>Abgleich Brutto / Netto</h2></summary>
-      <p class="mute">Foto 2: der Kasten mit Brutto und Netto. Es bleibt auf deinem Gerät.</p>
+      <p class="mute">Foto 2: der Kasten mit Brutto und Netto. Der Abgleich bleibt je Monat auf deinem Gerät gespeichert.</p>
       <button type="button" id="cmpBtn2">2. Foto Brutto/Netto</button>
       <input type="file" id="cmpPic" accept="image/*" hidden>
-      <div class="set" id="cmpMonthRow2" hidden><span>Monat</span><input type="month" id="cmpMonth2"></div>
+      <div class="set"><span>Monat</span><input type="month" id="cmpMonth2"></div>
       <div id="cmpOut2" aria-live="polite"></div>
+      <button type="button" id="cmpDrop2" hidden>Abgleich dieses Monats löschen</button>
     </details>
   </section>
   <button type="button" id="animBtn" aria-pressed="true">⚽ Fußball-Animation: An</button>
@@ -542,7 +544,12 @@ function hideZeros(){
 function render(){
   month();
   hideZeros();
-  if(document.body.dataset.cmp){markDiffs();showCompare()}
+  if(document.body.dataset.cmp){
+    // der Abgleich folgt dem Monat im Kalender
+    const key=ym(shown.getFullYear(),shown.getMonth());
+    if(typeof loadCmp==='function'&&document.body.dataset.ready&&key!==cmpKey)loadCmp(key);
+    markDiffs();showCompare();
+  }
   $('csv').disabled=$('clear').disabled=!Object.keys(data).length;
 }
 let editing=null, exactMode=false; // true: Std./Min./Sek. gelten statt Feierabend
@@ -590,8 +597,8 @@ $('free').onclick=()=>{
   const ok=change(Object.fromEntries(list.map(k=>[k,'frei'])));
   toast(ok?`${list.length} ${list.length===1?'Tag':'Tage'} Urlaub eingetragen`:'Speichern auf diesem Gerät nicht möglich.',before);
 };
-$('prev').onclick=()=>{shown.setMonth(shown.getMonth()-1);month();hideZeros()};
-$('next').onclick=()=>{shown.setMonth(shown.getMonth()+1);month();hideZeros()};
+$('prev').onclick=()=>{shown.setMonth(shown.getMonth()-1);render()};
+$('next').onclick=()=>{shown.setMonth(shown.getMonth()+1);render()};
 for(const p of ['x','u']){
   const key=()=>bonus(p,shown.getFullYear()).key.slice(0,4)+'-01';
   // Änderung gilt ab dem angezeigten Jahr
@@ -1256,8 +1263,8 @@ function readSheet(img,wide=3600){
     // nur die Lohnzeilen: als Maß dienen die linke Textkante und das Ende der Betrag-Spalte
     const ref=findRef(), none=[];
     none.pay=ref?readPay(ref.left,ref.width,0,H):{rows:{}};
-    if(Object.keys(none.pay.rows).length)return none;
-    const sums=readBox();if(!sums)return null;
+    if(Object.keys(none.pay.rows).length){Object.assign(none.pay,readLabels());return none}
+    const sums=readLabels();if(!Object.keys(sums).length)return null;
     none.pay={rows:{},...sums};
     return none;
   }
@@ -1283,7 +1290,7 @@ function readSheet(img,wide=3600){
     if(low.length){const word=low.map(b=>best(b,letters).t).join('');out.code=['FEI','TU','K'].includes(word)?word:'?'}
     days.push(out);
   }
-  {const left=table.v[0].a, width=table.v[16].b-left, top=Math.round(table.h[2].b+4);days.pay=readPay(left,width,top,Math.min(H,Math.round(top+width*.6)))}
+  {const left=table.v[0].a, width=table.v[16].b-left, top=Math.round(table.h[2].b+4);days.pay=readPay(left,width,top,Math.min(H,Math.round(top+width*.6)));Object.assign(days.pay,readLabels())}
   return days;
   // Zahl in einem Feld lesen; alle Werte haben zwei Nachkommastellen
   function number(x0,x1,y0,y1){
@@ -1296,46 +1303,46 @@ function readSheet(img,wide=3600){
     }
     return text.length<3?{}:{v:(neg?-1:1)*+text/100,bad};
   }
-  // Foto nur vom Kasten: Beschriftung links, Werte rechts, Spalte für Spalte
-  function readBox(){
-    const columns=[];
-    for(let y=0,start=null;y<H;y++){
-      let ink=false;for(let x=0;x<W;x++)if(lum[y*W+x]<INK){ink=true;break}
-      if(ink&&start===null)start=y;
-      if(!ink&&start!==null){
-        const h=y-start;
-        if(h>12&&h<W*.12){
-          const parts=[];
-          for(const c of blobs(0,start,W,y)){
-            const last=parts[parts.length-1];
-            if(last&&c.x0-last.x1<h*.9)last.x1=Math.max(last.x1,c.x1);else parts.push({x0:c.x0,x1:c.x1});
-          }
-          for(const part of parts){
-            const n=number(part.x0,part.x1,start,y);if(n.v===undefined||n.bad)continue;
-            let col=columns.find(c=>Math.abs(c.x-part.x1)<h*.8);
-            if(!col)columns.push(col={x:part.x1,values:[]});
-            col.values.push(n.v);
-          }
-        }
-        start=null;
+  // Brutto und Netto: die Beschriftung suchen und rechts daneben den Wert nehmen
+  // (Netto ist die Auszahlung). Läuft zuletzt, weil dabei die Rahmenlinien gelöscht werden.
+  function readLabels(){
+    const gone=[];
+    for(let x=0;x<W;x++)for(let y=0,n=0;y<=H;y++){if(y<H&&lum[y*W+x]<LINE)n++;else{if(n>W*.07)gone.push([x-3,y-n,x+4,y]);n=0}}
+    for(let y=0;y<H;y++)for(let x=0,n=0;x<=W;x++){if(x<W&&lum[y*W+x]<LINE)n++;else{if(n>W*.15)gone.push([x-n,y-3,x,y+4]);n=0}}
+    for(const[x0,y0,x1,y1]of gone)for(let y=Math.max(0,y0);y<Math.min(H,y1);y++)lum.fill(255,y*W+Math.max(0,x0),y*W+Math.min(W,x1));
+    // Vergleich mit den fett geschriebenen Wörtern; die übrigen dienen nur zum Unterscheiden
+    const SIZE=[96,16], shape=(src,x,y,w,h)=>{const c=document.createElement('canvas');[c.width,c.height]=SIZE;const q=c.getContext('2d',{willReadFrequently:true});q.fillStyle='#fff';q.fillRect(0,0,...SIZE);q.drawImage(src,x,y,w,h,0,0,...SIZE);const d=q.getImageData(0,0,...SIZE).data, v=[];for(let i=0;i<d.length;i+=4)v.push(d[i]/255);return v};
+    const words=['Gesamtbrutto','Auszahlung','Netto','Abzug Steuer','Abzug SV','Nettobezüge','Nettoabzüge','Steuerbrutto/VS-Brutto','Monatsbetrag','Abschlagszahlungen'].flatMap(t=>['Arial, "Liberation Sans", sans-serif','Helvetica, "Liberation Sans", sans-serif'].map(font=>{
+      const c=document.createElement('canvas');c.width=1500;c.height=180;const q=c.getContext('2d',{willReadFrequently:true});
+      q.fillStyle='#fff';q.fillRect(0,0,1500,180);q.fillStyle='#000';q.font='bold 100px '+font;q.fillText(t,20,125);
+      const d=q.getImageData(0,0,1500,180).data;let x0=1500,y0=180,x1=0,y1=0;
+      for(let i=0;i<1500*180;i++)if(d[i*4]<128){const x=i%1500,y=i/1500|0;x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,y);y1=Math.max(y1,y+1)}
+      return{t,ratio:(x1-x0)/(y1-y0),v:shape(c,x0,y0,x1-x0,y1-y0)};
+    }));
+    const found={};
+    for(let y=0,start=null;y<=H;y++){
+      let ink=false;if(y<H)for(let x=0;x<W;x++)if(lum[y*W+x]<INK){ink=true;break}
+      if(ink){if(start===null)start=y;continue}
+      if(start===null)continue;
+      const top=start, h=y-start;start=null;
+      if(h<=12||h>W*.12)continue;
+      const parts=[];
+      for(const c of blobs(0,top,W,y)){
+        const last=parts[parts.length-1];
+        if(last&&c.x0-last.x1<h*.9)Object.assign(last,box([[last.x0,last.y0],[last.x1-1,last.y1-1],[c.x0,c.y0],[c.x1-1,c.y1-1]]));else parts.push({...c});
       }
+      parts.forEach((part,i)=>{
+        if(part.w<part.h*2.5)return;
+        const v=shape(cv,part.x0,part.y0,part.w,part.h);let name='', score=1e9;
+        for(const word of words){let sum=0;for(let j=0;j<v.length;j++)sum+=(v[j]-word.v[j])**2;sum=sum/v.length+Math.abs(Math.log(part.w/part.h/word.ratio))*.25;if(sum<score){score=sum;name=word.t}}
+        const field={Gesamtbrutto:'brutto',Auszahlung:'aus'}[name];
+        if(!field||score>.1||field in found)return;
+        // die erste Zahl rechts daneben ist die Spalte "Monat"
+        const next=parts[i+1];if(!next)return;
+        const n=number(next.x0,next.x1,top,y);if(n.v>0&&!n.bad)found[field]=n.v;
+      });
     }
-    // die linke passende Spalte ist "Monat"
-    for(const col of columns.sort((a,b)=>a.x-b.x)){const found=totals(col.values);if(found)return found}
-    return null;
-  }
-  // Gesamtbrutto − Steuer − SV = Netto (zugleich die Gegenprobe)
-  function totals(sums){
-    for(let i=0;i+3<sums.length;i++){
-      const[brutto,steuer,sv,netto_]=sums.slice(i,i+4);
-      if(brutto>100&&netto_>0&&Math.abs(brutto-steuer-sv-netto_)<.015){
-        const out={brutto,netto:netto_,abzug:Math.round((steuer+sv)*100)/100};
-        const[plus_,minus_,aus]=sums.slice(i+4,i+7);
-        if(aus!==undefined&&Math.abs(netto_+plus_-minus_-aus)<.015)out.aus=aus;
-        return out;
-      }
-    }
-    return null;
+    return found;
   }
   function findRef(){
     // schwarze Ränder neben dem Bild nicht mitzählen
@@ -1384,14 +1391,6 @@ function readSheet(img,wide=3600){
       if(row.menge!==undefined&&row.faktor!==undefined&&row.betrag!==undefined&&Math.abs(row.menge*row.faktor*(row.prozent??100)/100-row.betrag)>.03)row.check=false;
       if(Object.keys(row).length){pay.rows[text]=row;below=b+2}
     }
-    // Kasten unten, Spalte "Monat": Gesamtbrutto − Steuer − SV = Netto (zugleich die Gegenprobe)
-    const sums=[];
-    for(let y=below||top,start=null;y<H;y++){
-      let ink=false;for(let x=at_(.8);x<at_(.915);x++)if(lum[y*W+x]<INK){ink=true;break}
-      if(ink&&start===null)start=y;
-      if(!ink&&start!==null){const h=y-start;if(h>width*.006&&h<width*.022){const n=number(at_(.8),at_(.915),start-3,y+Math.round(width*.004));if(n.v!==undefined&&!n.bad)sums.push(n.v)}start=null}
-    }
-    Object.assign(pay,totals(sums));
     return pay;
   }
 }
@@ -1481,7 +1480,7 @@ $('sOk').onclick=()=>{
 const LOHNART={'0020':'Krankstunden','0100':'Normalstunden inkl. Überstunden','0101':'Überstundenzuschlag 25 %','0022':'Feiertagsstunden','0102':'Überstundenzuschlag 50 %','0130':'Urlaubsgeld','0145':'Weihnachtsgeld','0900':'Zugang Arbeitszeitkonto','0910':'Abgang Arbeitszeitkonto','0950':'Kürzung Leistungsstunden','0205':'Berufsbekleidung'};
 // vorerst werden vom Geld nur Brutto und Netto abgeglichen; die Lohnzeilen bleiben ausgeblendet
 const SUMS_ONLY=true;
-let cmpDays=null, cmpKey='', cmpSmall=false, cmpAus=0;
+var cmpDays=null, cmpKey='', cmpSmall=false, cmpAus=0;
 document.body.dataset.cmp='1';
 const de=(v,n=2)=>v.toLocaleString('de-DE',{minimumFractionDigits:n,maximumFractionDigits:n});
 // Monat raten: auf der Liste stehen an Wochenenden normalerweise keine Stunden
@@ -1665,8 +1664,8 @@ function showCompare(){
       const set=el('div','set'), input=el('input');
       input.inputMode='decimal';input.placeholder='Auszahlung laut Abrechnung €';input.setAttribute('aria-label',input.placeholder);
       if(cmpAus)input.value=de(cmpAus);
-      input.onchange=()=>{const v=number(input.value.replace(/[€\s]/g,'').replace(/\.(?=\d{3}(\D|$))/g,''));cmpAus=v>0?v:0;showCompare()};
-      set.append(input);box.append(set,el('p','mute','Gesamtbrutto und Netto konnte ich nicht vom Foto lesen. Fotografiere den Kasten unten zusammen mit den Lohnzeilen. Die Auszahlung kannst du auch eintippen.'));
+      input.onchange=()=>{const v=number(input.value.replace(/[€\s]/g,'').replace(/\.(?=\d{3}(\D|$))/g,''));cmpAus=v>0?v:0;saveCmp();showCompare()};
+      set.append(input);box.append(set,el('p','mute','Die Auszahlung konnte ich nicht vom Foto lesen. Du kannst sie auch eintippen.'));
     }
     const action=(text,run)=>{const b=el('button','take',text);b.type='button';b.onclick=run;box.append(b)};
     if(g.take)action(`Netto ${de(g.take/100)} € übernehmen`,()=>takeNet(g.key,g.take,g.gross));
@@ -1681,10 +1680,29 @@ function showCompare(){
   }
   $('cmpOut2').replaceChildren(...out);
 }
-let cmpSheet=null, cmpPay=null, cmpWant='sheet', smallSheet=false, smallPay=false;
+var cmpSheet=null, cmpPay=null, cmpWant='sheet', smallSheet=false, smallPay=false;
+// Der Abgleich bleibt je Monat gespeichert (nur die gelesenen Werte, keine Fotos)
+const CKEY='arbeitszeit_cmp_v1';
+let cmpStore={};try{cmpStore=JSON.parse(localStorage.getItem(CKEY))||{}}catch{}
+function loadCmp(key){
+  const e=cmpStore[key]||{};
+  cmpKey=key;cmpSheet=e.sheet||null;cmpPay=e.pay||null;cmpAus=e.aus||0;smallSheet=!!e.smallSheet;smallPay=!!e.smallPay;cmpSmall=smallSheet||smallPay;
+  cmpDays=cmpSheet||cmpPay?Object.assign([...(cmpSheet||[])],{pay:cmpPay||{rows:{}}}):null;
+  $('cmpBtn').textContent=cmpSheet?'✓ Zeiten geladen':'1. Foto Zeiten';
+  $('cmpBtn2').textContent=cmpPay?'✓ Brutto/Netto geladen':'2. Foto Brutto/Netto';
+  $('cmpMonth').value=$('cmpMonth2').value=key;
+  $('cmpDrop').hidden=!cmpSheet;$('cmpDrop2').hidden=!cmpPay;
+  $('cmpOut').replaceChildren();$('cmpOut2').replaceChildren();
+}
+function saveCmp(){
+  if(cmpSheet||cmpPay)cmpStore[cmpKey]={sheet:cmpSheet,pay:cmpPay,aus:cmpAus,smallSheet,smallPay};else delete cmpStore[cmpKey];
+  try{localStorage.setItem(CKEY,JSON.stringify(cmpStore))}catch{toast('Speichern auf diesem Gerät nicht möglich.')}
+}
 $('cmpBtn').onclick=()=>{cmpWant='sheet';$('cmpPic').click()};
 $('cmpBtn2').onclick=()=>{cmpWant='pay';$('cmpPic').click()};
-for(const id of ['cmpMonth','cmpMonth2'])$(id).onchange=()=>{cmpKey=$(id).value;$('cmpMonth').value=$('cmpMonth2').value=cmpKey;if(cmpKey){const[y,m]=cmpKey.split('-').map(Number);shown=new Date(y,m-1,1,12);render()}};
+for(const id of ['cmpMonth','cmpMonth2'])$(id).onchange=()=>{const[y,m]=$(id).value.split('-').map(Number);if(y){shown=new Date(y,m-1,1,12);render()}};
+$('cmpDrop').onclick=()=>{cmpSheet=null;smallSheet=false;saveCmp();loadCmp(cmpKey);render()};
+$('cmpDrop2').onclick=()=>{cmpPay=null;smallPay=false;cmpAus=0;saveCmp();loadCmp(cmpKey);render()};
 $('cmpPic').onchange=()=>{
   const f=$('cmpPic').files[0];$('cmpPic').value='';if(!f)return;
   const img=new Image(), url=URL.createObjectURL(f);
@@ -1700,28 +1718,28 @@ $('cmpPic').onchange=()=>{
       if(second){
         days.forEach((d,i)=>{if(second[i]&&(d.min!==second[i].min||d.code!==second[i].code))d.unsure=true});
         for(const[code,row]of Object.entries(days.pay.rows)){const o=second.pay.rows[code]||{};if(['menge','faktor','prozent','betrag'].some(f=>row[f]!==o[f]))row.check=false}
-        for(const f of['saldo','gesamt','brutto','netto'])if(days.pay[f]!==second.pay[f])delete days.pay[f];
+        for(const f of['saldo','gesamt','brutto','aus'])if(days.pay[f]!==second.pay[f])delete days.pay[f];
       }
     }catch(e){console.error(e)}
     URL.revokeObjectURL(url);
     // ein Foto kann auch beides enthalten
-    const times=days&&days.some(d=>d.min!==null), rowCount=days&&Object.keys(days.pay.rows).length, lines=days&&(rowCount||days.pay.brutto!==undefined);
+    const times=days&&days.some(d=>d.min!==null), rowCount=days&&Object.keys(days.pay.rows).length, lines=days&&(rowCount||days.pay.brutto!==undefined||days.pay.aus!==undefined);
     if(want==='sheet'&&!times)return fail('Keine Tage erkannt. Bitte bei „1. Foto Zeiten“ die Tabelle mit den Tagen wählen.');
-    if(want==='pay'&&!lines)return fail('Brutto und Netto nicht erkannt. Bitte den Kasten von Gesamtbrutto bis Auszahlung ganz und scharf aufnehmen.');
-    if(times){cmpSheet=[...days];smallSheet=img.width<1200;$('cmpBtn').textContent='✓ Zeiten geladen'}
-    if(lines){cmpAus=0;cmpPay=days.pay;smallPay=!!rowCount&&img.width<1200;$('cmpBtn2').textContent='✓ Brutto/Netto geladen'}
-    cmpDays=Object.assign([...(cmpSheet||[])],{pay:cmpPay||{rows:{}}});cmpSmall=smallSheet||smallPay;
-    const now=new Date(), before=new Date(now.getFullYear(),now.getMonth()-1,1,12);
-    cmpKey=cmpSheet||cmpDays.pay.rows['0145']||cmpDays.pay.rows['0130']?payMonth(cmpDays):cmpKey||ym(before.getFullYear(),before.getMonth());
-    box.textContent='';
-    $('cmpMonth').value=$('cmpMonth2').value=cmpKey;
-    if(cmpSheet)$('cmpMonthRow').hidden=false;
-    if(cmpPay)$('cmpMonthRow2').hidden=false;
-    const[y,m]=cmpKey.split('-').map(Number);shown=new Date(y,m-1,1,12);render();
+    if(want==='pay'&&!lines)return fail('„Gesamtbrutto“ und „Auszahlung“ nicht gefunden. Bitte Beschriftung und Wert zusammen aufnehmen.');
+    // Monat: aus dem Foto, wenn er erkennbar ist, sonst der Monat im Kalender
+    const special=days.pay.rows['0145']||days.pay.rows['0130'];
+    const key=times||special?payMonth(days):ym(shown.getFullYear(),shown.getMonth());
+    loadCmp(key);
+    if(times){cmpSheet=[...days];smallSheet=img.width<1200}
+    if(lines){cmpAus=0;cmpPay=days.pay;smallPay=!!rowCount&&img.width<1200}
+    saveCmp();loadCmp(key);
+    const[y,m]=key.split('-').map(Number);shown=new Date(y,m-1,1,12);render();
+    toast(`Abgleich für ${shown.toLocaleDateString('de-DE',{month:'long',year:'numeric'})} gespeichert`);
   },60);
   img.onerror=()=>{box.textContent='Bild konnte nicht geöffnet werden.'};
   img.src=url;
 };
+document.body.dataset.ready='1';
 render();
 // die Geld-Fenster sind beim Öffnen der App immer zu, auch wenn sie nur im Hintergrund war
 document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const d of document.querySelectorAll('details.money'))d.open=false;else render()});
