@@ -51,6 +51,8 @@ button:disabled{opacity:.45}
 .url{background:#ffd43b!important;color:#2b2200!important;border-color:#ffd43b!important}
 .cal .today{outline:3px solid #ff2d2d;outline-offset:1px}
 .cal .today:not(.neg):not(.hol):not(.url):not(.ot):not(.g8):not(.g6){color:#ff2d2d}
+.cal.marking .today:not(.mark){outline:0}
+.cal .mark{outline:4px solid #ff1f1f;outline-offset:0;box-shadow:inset 0 0 0 1.5px #fff}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:10px 0;font-size:13px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}
 .cg{color:#14612d}.cr{color:#c62828}
@@ -83,7 +85,7 @@ dialog .acts{margin-top:14px}
 #toast button{background:none;color:inherit;border-color:currentColor;min-height:40px}
 #party{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 45%,#2a2140ee,#05060af5);touch-action:none}
 #party.sad{background:radial-gradient(circle at 50% 45%,#1d3550f2,#03070df7)}
-.meltCanvas{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:15;touch-action:none;cursor:pointer;transition:opacity .35s}
+.meltCanvas{position:fixed;left:0;top:0;z-index:15;touch-action:none;cursor:pointer;transition:opacity .35s}
 .meltCanvas canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 #party canvas{width:100%;height:100%;display:block}
 .tap{cursor:pointer}
@@ -354,6 +356,7 @@ function month(){
     if(cls==='url'&&!hol.has(k)){vac++;vacMin+=hours*60}
   }
   $('cal').innerHTML=cells;
+  if(typeof showMarks==='function'&&document.body.dataset.ready)showMarks();
   $('mName').textContent=shown.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
   $('mSoll').textContent=dur(target+fri)+' Std.';
   $('mVacH').textContent=dur(vacMin)+' Std.';
@@ -856,11 +859,24 @@ $('party').onclick=closeParty;
 let melting=false;
 // Den sichtbaren Bildschirm nachzeichnen: Farbflächen, Rahmen, Buchstaben, Zahlen und Symbole
 function snapshot(g,W,H){
-  const clear=c=>c==='transparent'||/,\s*0\)$/.test(c)||/\/\s*0\)$/.test(c);
+  const clear=c=>c==='transparent'||/^rgba\(.*,\s*0\)$/.test(c)||/\/\s*0\)$/.test(c);
   const box=(x,y,w,h,r)=>{r=Math.max(0,Math.min(r,w/2,h/2));g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
   const range=document.createRange();
   g.fillStyle=getComputedStyle(document.body).backgroundColor;g.fillRect(0,0,W,H);
-  g.textAlign='center';g.textBaseline='middle';
+  g.textAlign='center';g.textBaseline='alphabetic';
+  const lines={};
+  // Abstand Oberkante → Grundlinie, so wie der Browser selbst die Schrift setzt
+  const baseline=(el,st)=>{
+    const key=st.fontStyle+st.fontWeight+st.fontSize+st.fontFamily;
+    if(!(key in lines)){
+      const probe=document.createElement('div'), mark=document.createElement('i'), text=document.createTextNode('Hg8');
+      probe.style.cssText=`position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;line-height:2;font:${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      mark.style.cssText='display:inline-block;width:0;height:0';
+      probe.append(text,mark);document.body.append(probe);range.selectNodeContents(text);
+      lines[key]=mark.getBoundingClientRect().bottom-range.getBoundingClientRect().top;probe.remove();
+    }
+    return lines[key];
+  };
   for(const el of document.querySelector('main').querySelectorAll('*')){
     if(el.checkVisibility&&!el.checkVisibility())continue;
     const r=el.getBoundingClientRect();
@@ -874,10 +890,13 @@ function snapshot(g,W,H){
     const ow=st.outlineStyle==='none'?0:parseFloat(st.outlineWidth)||0;
     if(ow){const o=(parseFloat(st.outlineOffset)||0)+ow/2;g.strokeStyle=st.outlineColor;g.lineWidth=ow;box(r.left-o,r.top-o,r.width+2*o,r.height+2*o,rad+o);g.stroke()}
     g.font=`${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;g.fillStyle=st.color;
-    if(el.tagName==='SUMMARY')g.fillText('▸',r.left+5,r.top+parseFloat(st.fontSize)*.72);
-    if(el.tagName==='INPUT'){if(el.type!=='file'&&el.value)g.fillText(el.value,r.left+r.width/2,r.top+r.height/2);continue}
+    if(el.tagName==='SUMMARY')g.fillText('▸',r.left+5,r.top+parseFloat(st.fontSize)*.85);
+    if(el.tagName==='INPUT'){if(el.type!=='file'&&el.value)g.fillText(el.value,r.left+r.width/2,r.top+r.height/2+parseFloat(st.fontSize)*.35);continue}
+    let base;
     for(const node of el.childNodes){
       if(node.nodeType!==3||!node.data.trim())continue;
+      base??=baseline(el,st);
+      g.font=`${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
       let at=0;
       // ganze Zeichen, damit auch Symbole wie 📷 mitgehen
       for(let ch of (window.Intl&&Intl.Segmenter?[...new Intl.Segmenter().segment(node.data)].map(x=>x.segment):[...node.data])){
@@ -886,7 +905,7 @@ function snapshot(g,W,H){
         range.setStart(node,from);range.setEnd(node,at);
         const c=range.getBoundingClientRect();
         if(!c.width||c.bottom<0||c.top>H)continue;
-        g.fillText(st.textTransform==='uppercase'?ch.toUpperCase():ch,c.left+c.width/2,c.top+c.height/2);
+        g.fillText(st.textTransform==='uppercase'?ch.toUpperCase():ch,c.left+c.width/2,c.top+base);
       }
     }
   }
@@ -910,25 +929,33 @@ void main(){
   c+=wet*.16*(1.-smoothstep(0.,9.,edge))*step(0.,edge);
   gl_FragColor=vec4(mix(bg,c,mix(1.,smoothstep(-.8,.8,edge),wet)),1.);
 }`;
-function meltAll(){
-  melting=true;
-  const W=innerWidth, H=innerHeight, dpr=Math.min(3,devicePixelRatio||1), DUR=3.2;
-  const wrap=document.createElement('div'), cv=document.createElement('canvas'), top=document.createElement('canvas'), src=document.createElement('canvas');
-  wrap.className='meltCanvas';wrap.setAttribute('aria-hidden','true');wrap.append(cv,top);
-  cv.width=top.width=src.width=Math.round(W*dpr);cv.height=top.height=src.height=Math.round(H*dpr);
-  const gl=cv.getContext('webgl',{antialias:false,alpha:false});
-  if(!gl){melting=false;return}
-  const sg=src.getContext('2d',{willReadFrequently:true}), g=top.getContext('2d');
-  sg.scale(dpr,dpr);snapshot(sg,W,H);
+let gfxCache;
+function meltGfx(){
+  if(gfxCache&&!gfxCache.gl.isContextLost())return gfxCache;
+  const cv=document.createElement('canvas'), gl=cv.getContext('webgl',{antialias:false,alpha:false,preserveDrawingBuffer:true});
+  if(!gl)return null;
   const prog=gl.createProgram();
   for(const[type,code]of[[gl.VERTEX_SHADER,MELT_VS],[gl.FRAGMENT_SHADER,MELT_FS]]){const sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);gl.attachShader(prog,sh)}
   gl.linkProgram(prog);
-  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){melting=false;return}
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return null;
   gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const at=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   for(const[n,v]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,n,v);
+  return gfxCache={cv,gl,prog};
+}
+setTimeout(meltGfx,600);
+function meltAll(){
+  melting=true;
+  const W=innerWidth, H=innerHeight, dpr=Math.min(3,devicePixelRatio||1), DUR=3.2;
+  const gfx=meltGfx();if(!gfx){melting=false;return}
+  const{cv,gl,prog}=gfx;
+  const wrap=document.createElement('div'), top=document.createElement('canvas'), src=document.createElement('canvas');
+  wrap.className='meltCanvas';wrap.setAttribute('aria-hidden','true');wrap.append(cv,top);
+  cv.width=top.width=src.width=Math.round(W*dpr);cv.height=top.height=src.height=Math.round(H*dpr);
+  const sg=src.getContext('2d',{willReadFrequently:true}), g=top.getContext('2d');
+  sg.scale(dpr,dpr);snapshot(sg,W,H);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);
   gl.viewport(0,0,cv.width,cv.height);
   const u=n=>gl.getUniformLocation(prog,n), bg=getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).slice(0,3).map(v=>v/255);
@@ -947,7 +974,9 @@ function meltAll(){
   }
   wrap.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
   draw(0);
+  wrap.style.cssText=`width:${W}px;height:${H}px;opacity:0`;
   document.body.append(wrap);
+  const show=wrap.animate([{opacity:0},{opacity:1}],{duration:220,fill:'forwards'});
   const drawDrops=t=>{
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
     for(const d of drops){
@@ -971,14 +1000,43 @@ function meltAll(){
     requestAnimationFrame(()=>requestAnimationFrame(frame));
   };
   // Weg bleibt weg, bis man wieder tippt
-  play(0,DUR,()=>{wrap.onclick=()=>{wrap.onclick=null;play(DUR,0,()=>{
+  show.finished.then(()=>{wrap.style.opacity=1;show.cancel();play(0,DUR,()=>{wrap.onclick=()=>{wrap.onclick=null;play(DUR,0,()=>{
     wrap.style.opacity=0;
-    setTimeout(()=>{wrap.remove();gl.getExtension('WEBGL_lose_context')?.loseContext();melting=false},350);
-  })}});
+    setTimeout(()=>{wrap.remove();melting=false},350);
+  })}});});
+}
+// Stundenzeile antippen: die passenden Tage dick rot umranden, nochmal tippen hebt es auf
+let marked=null;
+const freeDay=k=>{const d=dayDate(k);return d.getDay()===0||d.getDay()===6}, isHol=k=>holidays(dayDate(k).getFullYear()).has(k);
+const MARKS={
+  mVacH:k=>data[k]==='frei'&&!freeDay(k)&&!isHol(k),
+  mHol:k=>isHol(k)&&!freeDay(k),
+  // wie in der Stundenrechnung: nicht eingetragene Freitage zählen auch als Überstundentag
+  mOt:k=>overtime(k)>0||(!data[k]&&dayDate(k).getDay()===5&&!isHol(k)),
+  mMin:k=>minus(k)>0
+};
+function showMarks(){
+  let count=0;
+  for(const b of $('cal').querySelectorAll('[data-d]')){const on=!!marked&&MARKS[marked](b.dataset.d);b.classList.toggle('mark',on);if(on)count++}
+  $('cal').classList.toggle('marking',!!marked);
+  return count;
+}
+function markDays(id){
+  marked=marked===id?null:id;
+  const count=showMarks();
+  if(!marked)return;
+  if(!count){
+    const row=$(id).closest('.mrow');marked=null;showMarks();
+    row.animate([{transform:'none'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'none'}],{duration:350});return;
+  }
+  const box=$('cal').getBoundingClientRect();
+  if(box.top<0||box.bottom>innerHeight)$('cal').closest('.card').scrollIntoView({behavior:'smooth',block:'start'});
 }
 // Stunden antippen: schmelzen. Brutto: Tanz. Netto: Weinen.
 function onTap(ids,action){for(const id of ids){const row=$(id).closest('.mrow');row.classList.add('tap');row.onclick=()=>{if(!melting)action()}}}
-onTap(['mSoll','mVacH','mHol','mOt','mMin','mSal','mAll','kStart','kPlus','kMinus','kPaid','kEnd'],meltAll);
+onTap(['mSoll','mSal','mAll','kStart','kPlus','kMinus','kPaid','kEnd'],meltAll);
+document.body.dataset.ready='1';
+for(const id in MARKS){const row=$(id).closest('.mrow');row.classList.add('tap');row.onclick=()=>{if(!melting)markDays(id)}}
 onTap(['pAll','jAll','xGross','uGross'],()=>party(false));
 onTap(['pNet','jNet','xNet','uNet'],()=>party(true));
 // Stundenliste (Monatsraster 1–16 / 17–31) direkt auf dem Gerät aus einem Bild lesen
