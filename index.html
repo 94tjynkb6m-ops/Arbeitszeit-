@@ -56,6 +56,9 @@ button:disabled{opacity:.45}
 .card{background:color-mix(in srgb,var(--card) 38%,transparent)}
 .cal button{background:color-mix(in srgb,var(--card) 38%,transparent)}
 #juggler{position:fixed;left:0;bottom:env(safe-area-inset-bottom);z-index:-1;pointer-events:none}
+#vacDlg{max-height:82vh;overflow:auto}
+#vacList .mrow.vac{color:var(--ink)}
+#animBtn{width:100%}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:10px 0;font-size:13px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}
 .cg{color:#14612d}.cr{color:#c62828}
@@ -204,7 +207,14 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     <p>Gilt ab dem gewählten Monat, bis eine neuere Änderung beginnt. Leer speichern entfernt die Änderung dieses Monats.</p>
     <div id="wList"></div>
   </details>
+  <button type="button" id="animBtn" aria-pressed="true">⚽ Fußball-Animation: An</button>
 </main>
+<dialog id="vacDlg" aria-labelledby="vacTitle">
+  <h2 id="vacTitle"></h2>
+  <p class="mute" id="vacSum"></p>
+  <div id="vacList"></div>
+  <div class="acts"><button type="button" id="vacClose">Schließen</button></div>
+</dialog>
 <dialog id="dlg">
   <form id="form">
     <h2 id="dlgTitle">Nachtragen</h2>
@@ -1008,6 +1018,38 @@ function meltAll(){
     setTimeout(()=>{wrap.remove();melting=false},350);
   })}});});
 }
+// "Tage im Jahr" antippen: wann wurde Urlaub genommen oder geplant
+function vacations(y){
+  const hol=holidays(y), work=k=>{const w=dayDate(k).getDay();return w>0&&w<6&&!hol.has(k)};
+  const list=Object.keys(data).filter(k=>data[k]==='frei'&&k.startsWith(y+'-')&&work(k)).sort(), ranges=[];
+  for(const k of list){
+    const last=ranges[ranges.length-1];
+    // zusammenhängend, wenn dazwischen nur Wochenende oder Feiertage liegen
+    let joined=!!last;
+    if(last){const d=dayDate(last.to);for(d.setDate(d.getDate()+1);iso(d)<k;d.setDate(d.getDate()+1))if(work(iso(d))){joined=false;break}}
+    if(joined){last.to=k;last.days.push(k)}else ranges.push({from:k,to:k,days:[k]});
+  }
+  return ranges;
+}
+function openVacations(){
+  const y=shown.getFullYear(), today=iso(new Date()), ranges=vacations(y);
+  const fmt=k=>dayDate(k).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+  const all=ranges.flatMap(r=>r.days), taken=all.filter(k=>k<=today).length, days=n=>n+(n===1?' Tag':' Tage');
+  $('vacTitle').textContent='Urlaub '+y;
+  $('vacSum').textContent=all.length?`Genommen: ${days(taken)} · Geplant: ${days(all.length-taken)}`:'Für dieses Jahr ist noch kein Urlaub eingetragen.';
+  $('vacList').replaceChildren(...ranges.map(r=>{
+    const state=r.to<=today?'genommen':r.from>today?'geplant':'läuft gerade';
+    const row=document.createElement('div');row.className='mrow vac';
+    const left=document.createElement('span'), small=document.createElement('small'), count=document.createElement('b');
+    left.textContent=r.from===r.to?fmt(r.from):`${fmt(r.from)} – ${fmt(r.to)}`;
+    small.textContent=state;small.className=state==='geplant'?'cy':'';left.append(small);
+    count.textContent=days(r.days.length);row.append(left,count);return row;
+  }));
+  $('vacDlg').showModal();
+}
+{const row=$('yVac').closest('.mrow');row.classList.add('tap');row.onclick=()=>{if(!melting)openVacations()}}
+$('vacClose').onclick=()=>$('vacDlg').close();
+$('vacDlg').onclick=e=>{if(e.target===$('vacDlg'))$('vacDlg').close()};
 // Stundenzeile antippen: die passenden Tage dick rot umranden, nochmal tippen hebt es auf
 let marked=null;
 const freeDay=k=>{const d=dayDate(k);return d.getDay()===0||d.getDay()===6}, isHol=k=>holidays(dayDate(k).getFullYear()).has(k);
@@ -1688,14 +1730,24 @@ navigator.storage?.persist?.();
   function frame(now){
     const dt=Math.min(.05,(now-last)/1000);last=now;labelAge+=dt;
     if(!melting&&$('party').hidden){x=Math.min(x,W-45);tick(dt)}
-    if(!still)requestAnimationFrame(frame);
+    if(!still&&on)requestAnimationFrame(frame);
   }
+  // Ganz unten ein- und ausschalten, die Wahl bleibt gespeichert
+  const ANIM='arbeitszeit_anim_v1', btn=$('animBtn');
+  let on=true;try{on=localStorage.getItem(ANIM)!=='0'}catch(e){}
+  function shown_(){cv.hidden=!on;btn.textContent='⚽ Fußball-Animation: '+(on?'An':'Aus');btn.setAttribute('aria-pressed',on)}
+  btn.onclick=()=>{
+    on=!on;try{localStorage.setItem(ANIM,on?'1':'0')}catch(e){}
+    shown_();
+    if(on){last=performance.now();requestAnimationFrame(frame)}
+  };
+  shown_();
   window.juggler={
     show:(n,at)=>{label=TRICKS[n][0];queue=TRICKS[n][1]();seg=null;prev='rf';labelAge=0;ouch=0;pal.wait=99;for(let i=0;i<at*100;i++){pose=null;tick(.01)}},
     slap:()=>{pal.x=x-90;pal.wait=0;go('approach',9,x-27)},
     bike:()=>{pal.wait=99;startBike()},biker:()=>bike&&bike.state,scene:()=>scene&&+scene.t.toFixed(2),run:s=>{for(let i=0;i<s*60;i++){labelAge+=1/60;tick(1/60)}return{state:pal.state,ouch,x:pal.x,me:x}}
   };
-  requestAnimationFrame(frame);
+  if(on)requestAnimationFrame(frame);
 })();
 </script>
 </body>
