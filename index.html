@@ -58,6 +58,8 @@ button:disabled{opacity:.45}
 #juggler{position:fixed;left:0;bottom:env(safe-area-inset-bottom);z-index:-1;pointer-events:none}
 #vacDlg{max-height:82vh;overflow:auto}
 #vacList .mrow.vac{color:var(--ink)}
+#vacList .mrow.total.cg{color:#14612d}
+@media (prefers-color-scheme:dark){#vacList .mrow.total.cg{color:#3ddc68}}
 #animBtn{width:100%}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:10px 0;font-size:13px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}
@@ -347,6 +349,7 @@ function monthGross(y,m){
 }
 // Kalenderwoche nach ISO 8601
 function isoWeek(d){const t=new Date(d);t.setDate(t.getDate()+3-(t.getDay()+6)%7);const f=new Date(t.getFullYear(),0,4,12);return 1+Math.round(((t-f)/864e5-3+(f.getDay()+6)%7)/7)}
+let calcParts;
 function month(){
   const y=shown.getFullYear(), m=shown.getMonth();
   let target=0, holMin=0, vac=0, vacMin=0, otMin=0, negMin=0, fri=0;
@@ -375,6 +378,7 @@ function month(){
   $('mVacH').textContent=dur(vacMin)+' Std.';
   $('mHol').textContent=dur(holMin)+' Std.';
   $('mAll').textContent=dur(target+holMin+vacMin+otMin-negMin)+' Std.';
+  calcParts={work:target+fri,vacMin,holMin,otMin,fri,negMin,all:target+holMin+vacMin+otMin-negMin};
   const days=n=>n+(n===1?' Tag':' Tage');
   $('mVac').textContent=days(vac);
   $('yLabel').textContent=`Tage im Jahr ${y}`;
@@ -1050,6 +1054,26 @@ function openVacations(){
 {const row=$('yVac').closest('.mrow');row.classList.add('tap');row.onclick=()=>{if(!melting)openVacations()}}
 $('vacClose').onclick=()=>$('vacDlg').close();
 $('vacDlg').onclick=e=>{if(e.target===$('vacDlg'))$('vacDlg').close()};
+// "Insgesamt" antippen: so wurde gerechnet
+function openCalc(){
+  // die Freitags-Überstunden stehen nur bei "Überstunden", so muss nichts wieder abgezogen werden
+  const lines=[['','Normale Stunden','Mo–Do 8 Std., Freitag 4 Std.',calcParts.work-calcParts.fri],['+','Überstunden','auch Freitag 5. und 6. Stunde',calcParts.otMin],
+    ['+','Urlaub','',calcParts.vacMin],['+','Feiertage','',calcParts.holMin],['−','Minusstunden','',calcParts.negMin],['=','Insgesamt','',calcParts.all]];
+  $('vacTitle').textContent='So wird gerechnet';
+  $('vacSum').textContent=$('mName').textContent;
+  $('vacList').replaceChildren(...lines.map(([sign,name,note,min])=>{
+    const row=document.createElement('div');row.className='mrow vac'+(sign==='='?' total cg':'');
+    const left=document.createElement('span'), value=document.createElement('b');
+    left.textContent=(sign?sign+' ':'')+name;
+    if(note){const small=document.createElement('small');small.textContent=note;left.append(small)}
+    value.className='two';
+    const h=document.createElement('span'), dec=document.createElement('span');
+    h.textContent=dur(min)+' Std.';dec.className='dec';dec.textContent=(min/60).toFixed(2).replace('.',',');
+    value.append(h,dec);row.append(left,value);return row;
+  }));
+  $('vacDlg').showModal();
+}
+{const row=$('mAll').closest('.mrow');row.classList.add('tap');row.onclick=()=>{if(!melting)openCalc()}}
 // Stundenzeile antippen: die passenden Tage dick rot umranden, nochmal tippen hebt es auf
 let marked=null;
 const freeDay=k=>{const d=dayDate(k);return d.getDay()===0||d.getDay()===6}, isHol=k=>holidays(dayDate(k).getFullYear()).has(k);
@@ -1079,7 +1103,7 @@ function markDays(id){
 }
 // Stunden antippen: schmelzen. Brutto: Tanz. Netto: Weinen.
 function onTap(ids,action){for(const id of ids){const row=$(id).closest('.mrow');row.classList.add('tap');row.onclick=()=>{if(!melting)action()}}}
-onTap(['mSoll','mSal','mAll','kStart','kPlus','kMinus','kPaid','kEnd'],meltAll);
+onTap(['mSoll','mSal','kStart','kPlus','kMinus','kPaid','kEnd'],meltAll);
 document.body.dataset.ready='1';
 for(const id in MARKS){const row=$(id).closest('.mrow');row.classList.add('tap');row.onclick=()=>{if(!melting)markDays(id)}}
 onTap(['pAll','jAll','xGross','uGross'],()=>party(false));
