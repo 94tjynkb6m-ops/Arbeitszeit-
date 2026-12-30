@@ -266,6 +266,7 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     </details>
   </section>
   <button type="button" id="animBtn" aria-pressed="true">⚽ Fußball-Animation: An</button>
+  <p class="mute" id="version" style="text-align:center">Version 30.12. · 01:05</p>
 </main>
 <dialog id="vacDlg" aria-labelledby="vacTitle">
   <h2 id="vacTitle"></h2>
@@ -1193,6 +1194,7 @@ onTap(['pAll','jAll','xGross','uGross'],()=>party(false));
 onTap(['pNet','jNet','xNet','uNet'],()=>party(true));
 // Stundenliste (Monatsraster 1–16 / 17–31) direkt auf dem Gerät aus einem Bild lesen
 const hm=t=>{t=String(t).trim();const m=/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/.exec(t);if(m)return+m[1]*60+ +m[2]+(+m[3]||0)/60;const d=/^(\d{1,2}),(\d{1,2})$/.exec(t);return d?exact(+`${d[1]}.${d[2]}`):null};
+var diag='';
 function readSheet(img,wide=3600){
   const scale=Math.min(4,Math.max(1,wide/img.width)), W=Math.round(img.width*scale), H=Math.round(img.height*scale);
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;
@@ -1242,20 +1244,37 @@ function readSheet(img,wide=3600){
   function box(pts){let x0=1e9,y0=1e9,x1=0,y1=0;for(const[x,y]of pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}return{x0,y0,x1:x1+1,y1:y1+1,w:x1+1-x0,h:y1+1-y0}}
   // Vergleich mit Mustern, die in Arial/Helvetica gezeichnet werden
   const N=[14,20];
-  function sample(src,x,y,w,h){const c=document.createElement('canvas');c.width=N[0];c.height=N[1];const q=c.getContext('2d',{willReadFrequently:true});q.fillStyle='#fff';q.fillRect(0,0,...N);q.drawImage(src,x,y,w,h,0,0,...N);const d=q.getImageData(0,0,...N).data, v=[];for(let i=0;i<d.length;i+=4)v.push(d[i]/255);return v}
+  // Verkleinern selbst rechnen (Mittelwert je Feld): drawImage glättet in jedem Browser anders,
+  // auf dem iPhone deutlich gröber als anderswo
+  function shrink(src,width,height,x,y,w,h,nw,nh){
+    const v=[];
+    for(let j=0;j<nh;j++){
+      const y0=y+h*j/nh, y1=y+h*(j+1)/nh;
+      for(let i=0;i<nw;i++){
+        const x0=x+w*i/nw, x1=x+w*(i+1)/nw;let sum=0,area=0;
+        for(let Y=Math.floor(y0);Y<y1;Y++){
+          const fy=Math.min(y1,Y+1)-Math.max(y0,Y);
+          for(let X=Math.floor(x0);X<x1;X++){const f=fy*(Math.min(x1,X+1)-Math.max(x0,X));sum+=f*(X>=0&&Y>=0&&X<width&&Y<height?src[Y*width+X]:255);area+=f}
+        }
+        v.push(area?sum/area/255:1);
+      }
+    }
+    return v;
+  }
+  const gray=d=>{const out=new Uint8Array(d.length/4);for(let i=0;i<out.length;i++)out[i]=d[i*4];return out};
   function templates(words){
     const out=[];
     for(const font of ['Arial, "Liberation Sans", sans-serif','Helvetica, "Liberation Sans", sans-serif'])for(const t of words){
       const c=document.createElement('canvas');c.width=400;c.height=160;const q=c.getContext('2d',{willReadFrequently:true});
       q.fillStyle='#fff';q.fillRect(0,0,400,160);q.fillStyle='#000';q.font='100px '+font;q.fillText(t,20,120);
       const d=q.getImageData(0,0,400,160).data, pts=[];for(let i=0;i<400*160;i++)if(d[i*4]<128)pts.push([i%400,i/400|0]);
-      const b=box(pts);out.push({t,ratio:b.w/b.h,v:sample(c,b.x0,b.y0,b.w,b.h)});
+      const b=box(pts);out.push({t,ratio:b.w/b.h,v:shrink(gray(d),400,160,b.x0,b.y0,b.w,b.h,...N)});
     }
     return out;
   }
   const digits=templates([...'0123456789']), letters=templates([...'FEITUKRAS']);
   function best(b,list){
-    const v=sample(cv,b.x0,b.y0,b.w,b.h);let win=null,score=1e9;
+    const v=shrink(lum,W,H,b.x0,b.y0,b.w,b.h,...N);let win=null,score=1e9;
     for(const t of list){let s=0;for(let i=0;i<v.length;i++)s+=(v[i]-t.v[i])**2;s=s/v.length+Math.abs(Math.log(b.w/b.h/t.ratio))*.12;if(s<score){score=s;win=t.t}}
     return{t:win,score};
   }
@@ -1311,15 +1330,15 @@ function readSheet(img,wide=3600){
     for(let y=0;y<H;y++)for(let x=0,n=0;x<=W;x++){if(x<W&&lum[y*W+x]<LINE)n++;else{if(n>W*.15)gone.push([x-n,y-3,x,y+4]);n=0}}
     for(const[x0,y0,x1,y1]of gone)for(let y=Math.max(0,y0);y<Math.min(H,y1);y++)lum.fill(255,y*W+Math.max(0,x0),y*W+Math.min(W,x1));
     // Vergleich mit den fett geschriebenen Wörtern; die übrigen dienen nur zum Unterscheiden
-    const SIZE=[96,16], shape=(src,x,y,w,h)=>{const c=document.createElement('canvas');[c.width,c.height]=SIZE;const q=c.getContext('2d',{willReadFrequently:true});q.fillStyle='#fff';q.fillRect(0,0,...SIZE);q.drawImage(src,x,y,w,h,0,0,...SIZE);const d=q.getImageData(0,0,...SIZE).data, v=[];for(let i=0;i<d.length;i+=4)v.push(d[i]/255);return v};
+    const SIZE=[96,16];
     const words=['Gesamtbrutto','Auszahlung','Netto','Abzug Steuer','Abzug SV','Nettobezüge','Nettoabzüge','Steuerbrutto/VS-Brutto','Monatsbetrag','Abschlagszahlungen'].flatMap(t=>['Arial, "Liberation Sans", sans-serif','Helvetica, "Liberation Sans", sans-serif'].map(font=>{
       const c=document.createElement('canvas');c.width=1500;c.height=180;const q=c.getContext('2d',{willReadFrequently:true});
       q.fillStyle='#fff';q.fillRect(0,0,1500,180);q.fillStyle='#000';q.font='bold 100px '+font;q.fillText(t,20,125);
       const d=q.getImageData(0,0,1500,180).data;let x0=1500,y0=180,x1=0,y1=0;
       for(let i=0;i<1500*180;i++)if(d[i*4]<128){const x=i%1500,y=i/1500|0;x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,y);y1=Math.max(y1,y+1)}
-      return{t,ratio:(x1-x0)/(y1-y0),v:shape(c,x0,y0,x1-x0,y1-y0)};
+      return{t,ratio:(x1-x0)/(y1-y0),v:shrink(gray(d),1500,180,x0,y0,x1-x0,y1-y0,...SIZE)};
     }));
-    const found={};
+    const found={}, columns=[], info=[];
     for(let y=0,start=null;y<=H;y++){
       let ink=false;if(y<H)for(let x=0;x<W;x++)if(lum[y*W+x]<INK){ink=true;break}
       if(ink){if(start===null)start=y;continue}
@@ -1331,17 +1350,34 @@ function readSheet(img,wide=3600){
         const last=parts[parts.length-1];
         if(last&&c.x0-last.x1<h*.9)Object.assign(last,box([[last.x0,last.y0],[last.x1-1,last.y1-1],[c.x0,c.y0],[c.x1-1,c.y1-1]]));else parts.push({...c});
       }
+      for(const part of parts){
+        const n=number(part.x0,part.x1,top,y);if(n.v===undefined||n.bad)continue;
+        let col=columns.find(c=>Math.abs(c.x-part.x1)<h*.8);
+        if(!col)columns.push(col={x:part.x1,values:[]});
+        col.values.push(n.v);
+      }
       parts.forEach((part,i)=>{
         if(part.w<part.h*2.5)return;
-        const v=shape(cv,part.x0,part.y0,part.w,part.h);let name='', score=1e9;
+        const v=shrink(lum,W,H,part.x0,part.y0,part.w,part.h,...SIZE);let name='', score=1e9;
         for(const word of words){let sum=0;for(let j=0;j<v.length;j++)sum+=(v[j]-word.v[j])**2;sum=sum/v.length+Math.abs(Math.log(part.w/part.h/word.ratio))*.25;if(sum<score){score=sum;name=word.t}}
         const field={Gesamtbrutto:'brutto',Auszahlung:'aus'}[name];
+        if(field)info.push(`${name} ${score.toFixed(2).replace('.',',')}`);
         if(!field||score>.1||field in found)return;
         // die erste Zahl rechts daneben ist die Spalte "Monat"
         const next=parts[i+1];if(!next)return;
         const n=number(next.x0,next.x1,top,y);if(n.v>0&&!n.bad)found[field]=n.v;
       });
     }
+    // Gesamtbrutto − Steuer − SV = Netto, und Netto + Bezüge − Abzüge = Auszahlung
+    for(const col of columns.sort((a,b)=>a.x-b.x)){
+      const v=col.values;
+      for(let i=0;i+6<v.length;i++){
+        const[b,st,sv,n,plus_,minus_,aus]=v.slice(i,i+7);
+        if(b>100&&Math.abs(b-st-sv-n)<.015&&Math.abs(n+plus_-minus_-aus)<.015){found.brutto??=b;found.aus??=aus;break}
+      }
+      if(found.brutto!==undefined&&found.aus!==undefined)break;
+    }
+    diag=`Bild ${img.width}×${img.height} · Zahlen ${columns.reduce((a,c)=>a+c.values.length,0)} · ${info.join(' · ')||'keine Wörter erkannt'}`;
     return found;
   }
   function findRef(){
@@ -1713,7 +1749,7 @@ $('cmpPic').onchange=()=>{
   box.textContent='Foto wird gelesen …';
   const fail=text=>{box.textContent=text;if(cmpDays){const e=document.createElement('p');e.className='sum bad';e.textContent=text;showCompare();box.prepend(e)}};
   img.onload=()=>setTimeout(()=>{
-    let days=null;
+    let days=null, problem='';diag='';
     try{
       days=readSheet(img);
       // zweite Lesung in anderer Größe: weicht etwas ab, gilt der Wert als unsicher
@@ -1723,12 +1759,12 @@ $('cmpPic').onchange=()=>{
         for(const[code,row]of Object.entries(days.pay.rows)){const o=second.pay.rows[code]||{};if(['menge','faktor','prozent','betrag'].some(f=>row[f]!==o[f]))row.check=false}
         for(const f of['saldo','gesamt','brutto','aus'])if(days.pay[f]!==second.pay[f])delete days.pay[f];
       }
-    }catch(e){console.error(e)}
+    }catch(e){console.error(e);problem=` · Fehler: ${e.message}`}
     URL.revokeObjectURL(url);
     // ein Foto kann auch beides enthalten
     const times=days&&days.some(d=>d.min!==null), rowCount=days&&Object.keys(days.pay.rows).length, lines=days&&(rowCount||days.pay.brutto!==undefined||days.pay.aus!==undefined);
     if(want==='sheet'&&!times)return fail('Keine Tage erkannt. Bitte bei „1. Foto Zeiten“ die Tabelle mit den Tagen wählen.');
-    if(want==='pay'&&!lines)return fail('„Gesamtbrutto“ und „Auszahlung“ nicht gefunden. Bitte Beschriftung und Wert zusammen aufnehmen.');
+    if(want==='pay'&&!lines)return fail('„Gesamtbrutto“ und „Auszahlung“ nicht gefunden. Bitte Beschriftung und Wert zusammen aufnehmen. ['+(diag||`Bild ${img.width}×${img.height}`)+problem+']');
     // Es gilt immer der Monat, der im Kalender eingestellt ist
     const key=ym(shown.getFullYear(),shown.getMonth());
     loadCmp(key);
