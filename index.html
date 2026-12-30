@@ -188,7 +188,7 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     <div class="mrow cd"><span>Feiertage<small id="pHolH"></small></span><b id="pHol"></b></div>
     <div class="mrow cy"><span>Urlaub<small id="pVacH"></small></span><b id="pVac"></b></div>
     <div class="mrow co"><span>Überstunden-Zuschlag 25 %<small id="pZuH"></small></span><b id="pZu"></b></div>
-    <div class="mrow co" id="pSatRow" hidden><span>Samstags-Zuschlag 50 %<small id="pSatH"></small></span><b id="pSat"></b></div>
+    <div class="mrow co" id="pSatRow" hidden><span>Überstunden-Zuschlag 50 %<small id="pSatH"></small></span><b id="pSat"></b></div>
     <div class="mrow co" id="pSunRow" hidden><span>Sonntags-Zuschlag 75 %<small id="pSunH"></small></span><b id="pSun"></b></div>
     <div class="mrow co"><span>Ausgezahlte Stunden über 60<small id="pOtH"></small></span><b id="pOt"></b></div>
     <div class="mrow" id="pXRow" hidden><span>Weihnachtsgeld</span><b id="pX"></b></div>
@@ -201,7 +201,7 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
       <div class="set"><input id="nGross" inputmode="decimal" aria-label="Brutto laut Abrechnung in Euro"><button type="button" id="nSave">Speichern</button></div>
       <p>Oben das ausgezahlte Netto, darunter das Brutto laut Abrechnung (leer = Brutto der App). Der Prozentsatz gilt ab dem angezeigten Monat, bis du einen neuen speicherst. Netto leer speichern entfernt ihn.</p>
     </details>
-    <div class="mute"><span id="rateText"></span> Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz.</div>
+    <div class="mute"><span id="rateText"></span> Überstunden: Mo–Do ab 8 Std., Fr ab 4 Std., Wochenende und Feiertag ganz. 50 % Zuschlag: Fr über 6 Std., Sa über 2 Std.</div>
   </section>
   <section class="card">
     <details class="fold money" id="foldJ"><summary><h2 id="jTitle">Jahr</h2></summary>
@@ -266,7 +266,7 @@ dialog .confirm input{width:24px;min-height:24px;height:24px;flex:none;-webkit-a
     </details>
   </section>
   <button type="button" id="animBtn" aria-pressed="true">⚽ Fußball-Animation: An</button>
-  <p class="mute" id="version" style="text-align:center">Version 30.12. · 01:05</p>
+  <p class="mute" id="version" style="text-align:center">Version 30.12. · 01:45</p>
 </main>
 <dialog id="vacDlg" aria-labelledby="vacTitle">
   <h2 id="vacTitle"></h2>
@@ -387,10 +387,14 @@ let shown=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
 // Brutto eines Monats in Cent, gleiche Regeln wie im Gehaltsfenster
 // Gearbeitete Minuten an Sonntagen: 75 % Zuschlag anstelle der 25 % für Überstunden
 const SUNDAY=.75;
-// Samstags: die ersten 2 Stunden mit 25 %, alles darüber mit 50 %
-function saturday(y,m){
+// 50 % statt 25 %: samstags alles über 2 Stunden, freitags alles über 6 Stunden
+function half(y,m){
   let sum=0;
-  for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1))if(d.getDay()===6)sum+=Math.max(0,overtime(iso(d))-120);
+  for(let d=new Date(y,m,1,12);d.getMonth()===m;d.setDate(d.getDate()+1)){
+    const k=iso(d), w=d.getDay();
+    if(w===6)sum+=Math.max(0,overtime(k)-120);
+    else if(w===5&&data[k]&&data[k]!=='frei')sum+=Math.max(0,net(k)-360);
+  }
   return sum;
 }
 function sunday(y,m){
@@ -409,7 +413,7 @@ function monthGross(y,m){
     else if(work&&data[k]==='frei')vacMin+=hours;
   }
   const acc=account(y,m), RATE=at('wage',ym(y,m)), c=(min,f)=>Math.round(min*RATE*f/60);
-  return c(target,1)+c(holMin,1)+c(vacMin,1)+c(otMin-sunday(y,m)-saturday(y,m),OT_FACTOR-1)+c(saturday(y,m),.5)+c(sunday(y,m),SUNDAY)+c(acc?acc.paid:otMin,1);
+  return c(target,1)+c(holMin,1)+c(vacMin,1)+c(otMin-sunday(y,m)-half(y,m),OT_FACTOR-1)+c(half(y,m),.5)+c(sunday(y,m),SUNDAY)+c(acc?acc.paid:otMin,1);
 }
 // Kalenderwoche nach ISO 8601
 function isoWeek(d){const t=new Date(d);t.setDate(t.getDate()+3-(t.getDay()+6)%7);const f=new Date(t.getFullYear(),0,4,12);return 1+Math.round(((t-f)/864e5-3+(f.getDay()+6)%7)/7)}
@@ -454,7 +458,7 @@ function month(){
   $('mSal').className=bal<0?'cr':bal>0?'co':'';
   $('payTitle').textContent='Gehalt '+$('mName').textContent;
   const RATE=at('wage',ym(y,m)), sunMin=sunday(y,m);
-  const satMin=saturday(y,m);
+  const satMin=half(y,m);
   $('pSatRow').hidden=!satMin;
   $('pSunRow').hidden=!sunMin;
   const line=(id,min,factor)=>{const c=Math.round(min*RATE*factor/60);$(id).textContent=euro(c);$(id+'H').textContent=dur(min)+' Std.';return c};
@@ -1570,7 +1574,7 @@ function compareLines(days,y,m){
     ot+=overtime(k);if(!(k in data)&&d.getDay()===5&&!hol.has(k))ot+=360-OT_FRIDAY;
   }
   const acc=account(y,m), x=bonus('x',y), u=bonus('u',y), h=v=>v/60;
-  const sun=sunday(y,m), sat=saturday(y,m), extra=h(ot-sun-sat);
+  const sun=sunday(y,m), sat=half(y,m), extra=h(ot-sun-sat);
   const app={
     '0022':{menge:h(holidayMin),faktor:wage,betrag:h(holidayMin)*wage},
     '0020':{menge:h(ill),faktor:wage,betrag:h(ill)*wage},
